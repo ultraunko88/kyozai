@@ -1,0 +1,17 @@
+{
+  "appTitle": "丸橋塾 教材棚",
+  "categories": [
+    { "id": "shindan-math", "title": "診断 過去問（数学）", "icon": "📝" },
+    { "id": "english-print", "title": "英語 プリント棚", "icon": "🔤" },
+    { "id": "math-c2", "title": "中2 数学 解説", "icon": "📐" },
+    { "id": "math-c3", "title": "中3 数学 解説", "icon": "📏" },
+    { "id": "science", "title": "中学理科 解説", "icon": "🔬" },
+    { "id": "quiz", "title": "クイズ", "icon": "🎯" },
+    { "id": "other", "title": "その他", "icon": "📁" }
+  ],
+  "rootItems": [
+    { "id": "science-quiz", "title": "ミドリの理科クイズ", "category": "quiz", "entry": "science-quiz.html", "order": 1 },
+    { "id": "social-quiz", "title": "モミジの社会クイズ", "category": "quiz", "entry": "social-quiz.html", "order": 2 },
+    { "id": "plant-quiz", "title": "ミドリの植物クイズ", "category": "quiz", "entry": "plant-quiz.html", "order": 3 }
+  ]
+}
