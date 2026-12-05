@@ -1,0 +1,23 @@
+name: catalog
+# main に教材を入れたら catalog.json（目録）を自動で作り直す
+on:
+  push:
+    branches: [main]
+    paths: ["content/**", "catalog-config.json", "vendor/**", "*.html", "tools/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/build.py
+      - name: commit
+        run: |
+          if git diff --quiet; then echo "変更なし"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A catalog.json content
+          git commit -m "catalog.json を更新"
+          git push
