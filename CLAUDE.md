@@ -16,7 +16,7 @@ iPhone / iPad / Fire タブレット / Android で「ホーム画面に追加」
 1. `claude-artifacts` の `read_file`（`paths` に `index.html` と画像などを全部）で保存する。
    1回 4MB・32ファイルまでなので分けて呼ぶ。保存先は結果に出るフォルダ。
 2. `python3 tools/import_artifact.py <保存フォルダ> <id> --category <分類> --title "題名" --desc "単元" --source <アーティファクトURL>`
-   - 分類: shindan-math / english-print / math-c2 / math-c3 / science / quiz / other
+   - 分類: su-c1〜3（数演 中1〜3）/ ri-c1〜3（中理 中1〜3）/ shindan-math / english-print / quiz / other
    - 15MB を超えるもの（プリント棚など）は自動で「大きい」扱い（端末ごとに手動ダウンロード）。`--big` で強制。
 3. 同じ id でもう一度実行すると中身を入れかえる（生徒の端末には差分だけ届く）。
 4. commit → main にマージすると GitHub Pages に出て、生徒のアプリが次に開いた時に自動で更新。
