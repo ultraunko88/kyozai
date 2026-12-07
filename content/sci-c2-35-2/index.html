@@ -1,0 +1,762 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!-- stepper: 説明文が切り替わる所でアニメを止め「次へ」で進める＋止める／戻る／最初にもどる -->
+<script>
+(() => {
+  const RN = performance.now.bind(performance), rRAF = window.requestAnimationFrame.bind(window);
+  const rST = window.setTimeout.bind(window), rCT = window.clearTimeout.bind(window);
+  let off = 0, warp = 0, pausedAt = null, seq = 1e7, fast = false;
+  const vnow = () => (pausedAt === null ? RN() : pausedAt) - off + warp;
+  performance.now = vnow;
+  // 早送り中（「戻る」で途中まで再現するとき）は、描画の1コマを待たずに次々と進める（1コマ＝50ms）
+  const rCAF = window.cancelAnimationFrame.bind(window), fq = new Map(), mc = new MessageChannel();
+  let fqOn = false;
+  const flush = () => {
+    fqOn = false;
+    const list = [...fq.values()]; fq.clear();
+    if(fast && pausedAt === null){ warp += 50; const t = vnow(); list.forEach(cb => cb(t)); }
+    else list.forEach(cb => rRAF(() => cb(vnow())));
+  };
+  mc.port1.onmessage = flush;
+  window.requestAnimationFrame = cb => {
+    if(fast){ const id = ++seq; fq.set(id, cb); if(!fqOn){ fqOn = true; mc.port2.postMessage(0); } return id; }
+    return rRAF(() => cb(vnow()));
+  };
+  window.cancelAnimationFrame = id => { if(fq.has(id)) fq.delete(id); else rCAF(id); };
+  const timers = new Map();
+  window.setTimeout = (fn, ms, ...a) => {
+    const id = ++seq, t = {h:null, due: vnow() + (+ms || 0)};
+    t.arm = () => {
+      if(pausedAt !== null){ t.h = null; return; }
+      t.h = rST(() => {
+        t.h = null;
+        if(pausedAt !== null) return t.arm();
+        if(vnow() < t.due - 1){
+          if(!fast) return t.arm();
+          let min = Infinity; timers.forEach(o => { if(o.due < min) min = o.due; });
+          if(t.due > min + 0.5) return t.arm();
+          warp += t.due - vnow();
+        }
+        timers.delete(id);
+        typeof fn === 'function' ? fn(...a) : (0, eval)(fn);
+      }, fast ? 0 : Math.max(0, t.due - vnow()));
+    };
+    timers.set(id, t); t.arm(); return id;
+  };
+  window.clearTimeout = id => { const t = timers.get(id); if(t){ if(t.h) rCT(t.h); timers.delete(id); } else rCT(id); };
+  const rearm = () => timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } t.arm(); });
+  const anims = () => document.getAnimations ? document.getAnimations() : [];
+  const why = new Set();
+  function hold(k){ why.add(k); if(pausedAt !== null) return; pausedAt = RN();
+    timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } }); anims().forEach(a => { try{ a.pause(); }catch(e){} }); }
+  function release(k){ why.delete(k); if(why.size || pausedAt === null) return;
+    off += RN() - pausedAt; pausedAt = null; timers.forEach(t => t.arm());
+    anims().forEach(a => { try{ if(a.playState === 'paused') a.play(); }catch(e){} }); }
+  addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const capEl = $('capT') || $('cap') || document.querySelector('.cap');
+    const playBtn = $('play') || $('replay');
+    let next = $('next'), ownNext = false;
+    if(!capEl || !playBtn) return;
+    const st = document.createElement('style');
+    st.textContent = '#play,#replay,#bk,#pz,#gnext{flex:none;padding-left:10px!important;padding-right:10px!important;white-space:nowrap}#bk:disabled{opacity:.4}#gnext[hidden]{display:none!important}.gated{animation:gp 1.2s ease-in-out infinite}@keyframes gp{50%{opacity:.75}}@media (prefers-reduced-motion:reduce){.gated{animation:none}}@media (max-width:480px){#play,#replay,#bk,#pz{padding-left:7px!important;padding-right:7px!important;font-size:13px!important}#next,#gnext{font-size:13px!important;padding-left:6px!important;padding-right:6px!important;letter-spacing:0!important}}';
+    document.head.appendChild(st);
+    playBtn.textContent = '最初にもどる';
+    const bk = document.createElement('button'); bk.id = 'bk'; bk.type = 'button'; bk.textContent = '戻る'; playBtn.after(bk);
+    const pz = document.createElement('button'); pz.id = 'pz'; pz.type = 'button'; bk.after(pz);
+    if(!next){ next = document.createElement('button'); next.id = 'gnext'; next.type = 'button'; next.className = 'primary'; next.hidden = true; next.textContent = '次へ ▶'; pz.after(next); ownNext = true; }
+    let userPause = false;
+    const showPz = () => { pz.textContent = userPause ? '▶ 再開' : '⏸ 止める'; pz.setAttribute('aria-pressed', userPause); };
+    showPz();
+    const unpause = () => { if(userPause){ userPause = false; release('user'); showPz(); } };
+    pz.addEventListener('click', () => { userPause = !userPause; userPause ? hold('user') : release('user'); showPz(); });
+
+    // この問題を開いてからの「進んだ操作」の記録（'gate'＝説明のつづき、それ以外＝押したボタン）
+    let log = [];
+    const updBk = () => { bk.disabled = !log.length; };
+    const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+    const curTab = () => tabs().findIndex(b => b.getAttribute('aria-selected') === 'true');
+    const locOf = el => {
+      const sel = el.id ? '#' + el.id : el.dataset && el.dataset.s != null ? `[data-s="${el.dataset.s}"]`
+        : el.classList.contains('node') ? '.node' : el.tagName.toLowerCase();
+      return {sel, i: [...document.querySelectorAll(sel)].indexOf(el)};
+    };
+    const hit = el => el && el.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window}));
+
+    let shownHTML = capEl.innerHTML, shownTxt = capEl.textContent.trim(), pend = null, savedLabel = '', userAct = false;
+    const GL = '次へ ▶（つづき）';
+    const obs = new MutationObserver(() => {
+      const txt = capEl.textContent.trim();
+      if(txt === shownTxt) return;
+      if(userAct || !shownTxt || !txt || txt.startsWith(shownTxt)){ shownHTML = capEl.innerHTML; shownTxt = txt; return; }
+      pend = {html:capEl.innerHTML, txt};
+      capEl.innerHTML = shownHTML; obs.takeRecords();
+      hold('gate');
+      if(ownNext) next.hidden = false;
+      else if(next.textContent !== GL){ savedLabel = next.textContent; next.textContent = GL; }
+      next.classList.add('gated');
+      if(rq) pump();
+    });
+    obs.observe(capEl, {childList:true, subtree:true, characterData:true});
+    function endGate(show){
+      if(!pend) return;
+      if(show){ capEl.innerHTML = pend.html; shownHTML = pend.html; shownTxt = pend.txt; obs.takeRecords(); log.push('gate'); updBk(); }
+      pend = null; next.classList.remove('gated');
+      if(ownNext) next.hidden = true; else if(next.textContent === GL) next.textContent = savedLabel;
+      release('gate');
+    }
+    const ctl = e => e.target.closest && e.target.closest('button,input,select,[role="button"],[role="tab"],.node');
+    document.addEventListener('click', e => {
+      const c = ctl(e); if(!c || c === pz || c === bk) return;
+      if(c === next && pend){ e.preventDefault(); e.stopImmediatePropagation(); unpause(); endGate(true); return; }
+      if(c === playBtn){
+        // 「最初にもどる」＝いま開いている問題を最初から（問題を開いた直後の状態へ）
+        const t = tabs()[curTab()];
+        if(t){ e.preventDefault(); e.stopImmediatePropagation(); hit(t); return; }
+      }
+      endGate(false); unpause();
+      userAct = true; rST(() => { userAct = false; }, 0);
+      if(c.getAttribute('role') === 'tab'){ log = []; updBk(); return; }
+      if(c.matches('input,select')) return;
+      const before = curTab();
+      log.push(locOf(c)); updBk();
+      rST(() => { if(curTab() !== before){ log = []; updBk(); } }, 0);
+    }, true);
+    ['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => {
+      if(e.target === pz || e.target === bk) return;
+      if(t === 'input'){ endGate(false); unpause(); }
+      userAct = true; rST(() => { userAct = false; }, 0);
+    }, true));
+
+    // 「戻る」＝この問題を最初からやり直し、1つ前の所まで早送りで再現する
+    let rq = null, guard = 0;
+    function finish(){
+      rq = null; rCT(guard);
+      if(fast){ fast = false; rearm(); }
+    }
+    function pump(){
+      while(rq && rq.length){
+        const a = rq[0];
+        if(a === 'gate'){ if(!pend) return; rq.shift(); endGate(true); continue; }
+        rq.shift();
+        const el = document.querySelectorAll(a.sel)[a.i];
+        if(!el){ finish(); return; }
+        hit(el);
+      }
+      finish();
+    }
+    bk.addEventListener('click', () => {
+      if(!log.length || rq) return;
+      const want = log.slice(0, -1), t = tabs()[curTab()];
+      unpause();
+      if(!t) return;
+      hit(t);                       // 問題の最初へ（ここで記録は空になる）
+      if(!want.length){ updBk(); return; }
+      rq = want; fast = true; rearm();
+      guard = rST(finish, 8000);    // 念のため：再現できなければ早送りをやめる
+      pump();
+    });
+    updBk();
+  });
+})();
+</script>
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>中2 p35-36 問2 積乱雲のでき方〔天気〕</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#eef3f6; --card:#ffffff; --ink:#17232d; --sub:#5a6b78; --line:#cdd8e0;
+  --btn:#17232d; --btnInk:#ffffff; --soft:#e3ebf0; --hl:#fff1c9;
+  --sky:#e6f2fb; --mt:#9fb79a; --mtE:#6f8a6a; --sun:#f2b632;
+  --air:#1d6fc0; --warm:#e0782a; --cloud:#ffffff; --cloudE:#9fb0bc; --ice:#2a9bd0; --drop:#5aa9e6;
+  --grav:#d2453b; --press:#8a4fc4; --area:#e08a1e; --ok:#2f8a5a; --blue:#1d6fc0; --hot:#d2453b;
+  --f:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --sky:#14273a; --mt:#3f5a3c; --mtE:#7f9c78; --sun:#f2c45a;
+  --air:#5fb0ff; --warm:#f2954a; --cloud:#dfe7ec; --cloudE:#7d8f9b; --ice:#7fd3ff; --drop:#7fbfff;
+  --grav:#ff6b5f; --press:#c08cff; --area:#f2a54a; --ok:#4fcf8c; --blue:#5fb0ff; --hot:#ff6b5f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --sky:#14273a; --mt:#3f5a3c; --mtE:#7f9c78; --sun:#f2c45a;
+  --air:#5fb0ff; --warm:#f2954a; --cloud:#dfe7ec; --cloudE:#7d8f9b; --ice:#7fd3ff; --drop:#7fbfff;
+  --grav:#ff6b5f; --press:#c08cff; --area:#f2a54a; --ok:#4fcf8c; --blue:#5fb0ff; --hot:#ff6b5f; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);margin:0}
+body{color:var(--ink);font-family:var(--f);font-size:14px;line-height:1.5;
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+button{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;padding:5px 10px;font-weight:500}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:700}
+.prob{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14.5px;line-height:1.55}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cap{background:var(--hl);padding:5px 10px;font-size:13px;font-weight:700;height:48px;overflow:hidden;display:flex;align-items:center;line-height:1.4}
+.rb{font-size:11px;font-weight:500;color:var(--sub)}
+svg{display:block;width:100%;height:auto}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.tabs button{padding:4px 0;font-size:13.5px}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+.tabs button.done:not([aria-selected="true"])::after{content:"✓";font-size:10px;color:var(--ok);margin-left:1px}
+.ans{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:5px}
+.q{margin:0;font-size:14.5px;line-height:1.6}
+.q .no{font-weight:700;margin-right:4px}
+.q .blank{background:var(--hl);border-radius:4px;padding:0 2px;font-weight:700;color:var(--grav)}
+.q u{text-decoration:none;border-bottom:1.5px solid var(--ok);font-weight:700}
+.reveal{display:flex;flex-direction:column;gap:2px}
+.reveal.wait{color:var(--sub);font-size:13px}
+.a{font-weight:700;font-size:15.5px}
+.a::before{content:"答え";font-size:11px;color:#fff;background:var(--grav);border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:2px;font-weight:700}
+.why{color:var(--sub);font-size:13px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.bar div{max-width:520px;margin:0 auto;display:flex;gap:8px}
+.bar button{padding:9px 0;font-size:14.5px}
+#play{flex:1}
+#next{flex:2}
+#next.busy:not(.gated){opacity:.4;cursor:default}
+</style>
+</head><body>
+<div class="wrap">
+  <div class="prob">真夏の日、地面からの熱で空気のかたまり A が上昇し、X–Y（雲ができる高さ）をこえると雲ができ、やがて積乱雲<span class="rb">（せきらんうん）</span>になる。</div>
+
+  <div class="stage">
+    <div class="cap" id="cap" aria-live="polite"></div>
+    <svg id="svg" viewBox="0 0 360 220" role="img" aria-label="上昇する空気のかたまりと雲ができるようすの図"></svg>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ans">
+    <p class="q" id="q"></p>
+    <div id="rv"></div>
+  </div>
+</div>
+<div class="bar"><div>
+  <button id="play">▶ もう一度</button>
+  <button id="next" class="primary"></button>
+</div></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const svg = $('svg');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const R = t => `<span class="rb">（${t}）</span>`;
+const T = (x, y, s, o = '') => `<text x="${x}" y="${y}" ${o}>${s}</text>`;
+const sz = (n, c = 'var(--ink)', b = '') => `font-size="${n}" fill="${c}" ${b ? 'font-weight="700"' : ''}`;
+const halo = 'stroke="var(--sky)" stroke-width="3" paint-order="stroke"';
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+function arrow(x1, y1, x2, y2, col, w = 2.4){
+  const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+  if(L < 2) return '';
+  const hl = Math.min(7, L * .6);
+  const p1 = [x2 - hl * Math.cos(a - .45), y2 - hl * Math.sin(a - .45)];
+  const p2 = [x2 - hl * Math.cos(a + .45), y2 - hl * Math.sin(a + .45)];
+  const ex = x2 - hl * .7 * Math.cos(a), ey = y2 - hl * .7 * Math.sin(a);
+  return `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>` +
+         `<polygon points="${x2},${y2} ${p1} ${p2}" fill="${col}"/>`;
+}
+function rng(seed){ return () => (seed = seed * 16807 % 2147483647) / 2147483647; }
+function pts(n, seed, x0, x1, y0, y1){
+  const r = rng(seed), a = [];
+  for(let i = 0; i < n; i++) a.push([x0 + (x1 - x0) * r(), y0 + (y1 - y0) * r(), r()]);
+  return a;
+}
+let now = 0;
+const J = (i, a = 1.2) => reduce ? [0, 0] : [a * Math.sin(now * 2.3 + i * 1.7), a * Math.cos(now * 2.9 + i * 2.3)];
+const star = (x, y, s, col, op = 1) => {
+  let g = `<g opacity="${op}" stroke="${col}" stroke-width="1.4" stroke-linecap="round">`;
+  for(let k = 0; k < 3; k++){ const a = k * Math.PI / 3; g += `<line x1="${(x - s * Math.cos(a)).toFixed(1)}" y1="${(y - s * Math.sin(a)).toFixed(1)}" x2="${(x + s * Math.cos(a)).toFixed(1)}" y2="${(y + s * Math.sin(a)).toFixed(1)}"/>`; }
+  return g + '</g>';
+};
+
+// ---------- 気象のモデル ----------
+const yA = a => 198 - a / 5000 * 176;          // 高さ[m] → 図のy
+const P = a => 1013 * Math.exp(-a / 8000);      // 高さ → 気圧[hPa]
+// 図の中の高さのめもり（表示する数値はなし。X–Y を図の中ほどに置くための係数）
+const baseOf = (T0, dp) => (T0 - dp) * 200;     // 雲ができ始める高さ
+const tempAt = (a, T0, dp) => { const b = baseOf(T0, dp); return a <= b ? T0 - a / 200 : dp - (a - b) / 133; };
+
+let S = {};
+function base(mode, o = {}){
+  S = Object.assign({mode, alt:0, heat:0, up:0, arr:0, ghost:0, panel:'', dp:0, ice:0, ice0:4000, fall:0, fallOn:0, T0:25, dpv:15, cmp:0, grow:0, chain:0, chainL:null, flash:0}, o);
+}
+
+// 空気のかたまり
+const IN = pts(9, 17, -.55, .55, -.55, .55);
+function parcel(x, alt, T0, dp, opt = {}){
+  const y = yA(alt), r = 14 * (1 + .8 * alt / 5000), b = baseOf(T0, dp);
+  const c = cl((alt - b) / 250), ic = S.ice ? cl((alt - S.ice0) / 250) : 0;
+  let g = '';
+  if(S.arr){
+    let a = '';
+    const L = 20 * P(alt) / 1013;
+    for(let k = 0; k < 8; k++){
+      const t = k * Math.PI / 4, cx = Math.cos(t), sy = Math.sin(t);
+      a += arrow(x + cx * (r + 5 + L), y + sy * (r + 5 + L), x + cx * (r + 4), y + sy * (r + 4), 'var(--press)', 2.2);
+    }
+    g += `<g opacity="${S.arr}">${a}</g>`;
+  }
+  const ac = opt.warm ? 'var(--warm)' : 'var(--air)';
+  g += `<circle cx="${x}" cy="${y}" r="${r}" fill="${ac}" fill-opacity="${opt.warm ? .12 + .2 * opt.warm : .1}"/>`;
+  if(c > 0){
+    // 雲は うすい白（中の空気のかたまりがすけて見えるように）
+    let p = '';
+    [[-.55, .1, .5], [0, -.3, .62], [.55, .1, .5], [-.25, .35, .48], [.3, .35, .48]].forEach(([dx, dy, k]) =>
+      p += `<circle cx="${x + dx * r}" cy="${y + dy * r}" r="${k * r}"/>`);
+    g += `<g opacity="${c * .62}" fill="var(--cloud)" stroke="var(--cloudE)" stroke-width=".8">${p}</g>`;
+  }
+  // かたまりの輪郭は雲の上に、はっきり描く
+  g += `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${ac}" stroke-width="2" stroke-dasharray="5 3"/>`;
+  if(S.ghost) g += `<circle cx="${x}" cy="${y}" r="14" fill="none" stroke="var(--sub)" stroke-width="1.6" stroke-dasharray="2 3" opacity="${S.ghost}"/>`;
+  if(S.grow){
+    let a = '';
+    for(let k = 0; k < 4; k++){
+      const t = Math.PI / 4 + k * Math.PI / 2, cx = Math.cos(t), sy = Math.sin(t);
+      a += arrow(x + cx * (r - 7), y + sy * (r - 7), x + cx * (r + 3), y + sy * (r + 3), 'var(--air)', 2);
+    }
+    g += `<g opacity="${S.grow * cl(alt / 1500)}">${a}</g>`;
+  }
+  IN.forEach((q, i) => {
+    const [dx, dy] = J(i), px = x + q[0] * r + dx, py = y + q[1] * r + dy;
+    if(c < 1) g += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="1.7" fill="var(--air)" opacity="${(1 - c) * .85}"/>`;
+    if(c > 0){
+      if(ic < 1) g += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.4" fill="var(--drop)" stroke="var(--blue)" stroke-width=".6" opacity="${c * (1 - ic)}"/>`;
+      if(ic > 0) g += star(px, py, 3.4, 'var(--ice)', c * ic);
+    }
+  });
+  if(opt.label) g += T(x, y + 4.5, opt.label, sz(12.5, 'var(--ink)', 1) + ' text-anchor="middle" ' + halo);
+  if(S.up) g += `<g opacity="${S.up}">` + arrow(x, y + r + 26, x, y + r + 6, 'var(--warm)', 3) + '</g>';
+  return g;
+}
+
+// 右のパネル
+function panel(){
+  if(!S.panel) return '';
+  let g = `<rect x="264" y="6" width="92" height="208" rx="8" fill="var(--card)" stroke="var(--line)"/>`;
+  const t = tempAt(S.alt, S.T0, S.dpv);
+  if(S.panel === 'temp'){
+    const ty = v => 172 - (v + 10) / 40 * 122;
+    g += T(310, 22, 'かたまりの', sz(11.5, 'var(--ink)', 1) + ' text-anchor="middle"') + T(310, 37, '温度', sz(11.5, 'var(--ink)', 1) + ' text-anchor="middle"');
+    g += `<rect x="296" y="46" width="10" height="130" rx="5" fill="var(--soft)" stroke="var(--sub)" stroke-width=".8"/>`;
+    g += `<rect x="298" y="${ty(t)}" width="6" height="${178 - ty(t)}" fill="var(--hot)"/><circle cx="301" cy="182" r="8" fill="var(--hot)"/>`;
+    [-10, 0, 10, 20, 30].forEach(v => g += `<line x1="292" y1="${ty(v)}" x2="296" y2="${ty(v)}" stroke="var(--sub)"/>` + (v === 0 ? T(290, ty(v) + 4, '0℃', sz(11, 'var(--sub)') + ' text-anchor="end"') : ''));
+    if(S.dp) g += `<g opacity="${S.dp}"><line x1="290" y1="${ty(S.dpv)}" x2="314" y2="${ty(S.dpv)}" stroke="var(--blue)" stroke-width="2.4"/>` + T(316, ty(S.dpv) + 4, DPW(), sz(11, 'var(--blue)', 1)) + '</g>';
+  } else if(S.panel === 'press'){
+    const p = P(S.alt), h = 128 * p / 1013;
+    g += T(310, 22, 'まわりの', sz(11.5, 'var(--ink)', 1) + ' text-anchor="middle"') + T(310, 37, '気圧', sz(11.5, 'var(--ink)', 1) + ' text-anchor="middle"');
+    g += `<rect x="296" y="50" width="28" height="128" rx="3" fill="var(--soft)"/><rect x="296" y="${178 - h}" width="28" height="${h}" rx="3" fill="var(--press)"/>`;
+  } else if(S.panel === 'zoom'){
+    const c = cl((S.alt - baseOf(S.T0, S.dpv)) / 400);
+    g += T(310, 22, 'かたまりの中', sz(11.5, 'var(--ink)', 1) + ' text-anchor="middle"') + T(310, 37, 'を拡大', sz(11.5, 'var(--ink)', 1) + ' text-anchor="middle"');
+    g += `<circle cx="310" cy="112" r="40" fill="var(--sky)" stroke="var(--air)" stroke-dasharray="4 3"/>`;
+    const C = [[296, 100], [324, 106], [306, 128]];
+    ZP.forEach((q, i) => {
+      const [dx, dy] = J(i, 2 * (1 - c)), k = C[i % 3];
+      const px = q[0] + (k[0] - q[0]) * c + dx, py = q[1] + (k[1] - q[1]) * c + dy;
+      g += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="1.9" fill="var(--air)" opacity="${1 - .8 * c}"/>`;
+    });
+    C.forEach(k => g += `<circle cx="${k[0]}" cy="${k[1]}" r="${7 * c}" fill="var(--drop)" stroke="var(--blue)" stroke-width="1" opacity="${c}"/>`);
+    g += T(310, 172, c < .5 ? '水蒸気' : '水滴', sz(13, 'var(--blue)', 1) + ' text-anchor="middle"');
+    g += T(310, 188, c < .5 ? '（目に見えない）' : '（目に見える）', sz(11, 'var(--sub)') + ' text-anchor="middle"');
+  }
+  return g;
+}
+const ZP = pts(15, 29, 280, 340, 82, 142);
+
+// 落ちてくる氷の粒
+const FL = pts(10, 41, -38, 38, 0, 1);
+function fall(x, alt){
+  const y0 = yA(alt) + 12;
+  let g = '';
+  FL.forEach((q, i) => {
+    const p = cl(S.fall * 1.5 - q[2] * .5);
+    if(p <= 0) return;
+    const y = y0 + (196 - y0) * p, a = (198 - y) / 176 * 5000, [dx] = J(i, 2);
+    const xx = x + q[0] + dx;
+    if(a >= S.ice0 - 1) g += star(xx, y, 4, 'var(--ice)');
+    else g += `<path d="M${xx} ${y - 5} Q${xx + 3} ${y} ${xx} ${y + 2} Q${xx - 3} ${y} ${xx} ${y - 5}Z" fill="var(--drop)" stroke="var(--blue)" stroke-width=".6"/>`;
+  });
+  return g;
+}
+
+function skyBase(w){
+  let g = `<rect x="0" y="0" width="${w}" height="220" fill="var(--sky)"/>`;
+  g += `<rect x="0" y="198" width="${w}" height="22" fill="var(--mt)"/><line x1="0" y1="198" x2="${w}" y2="198" stroke="var(--mtE)" stroke-width="1.4"/>`;
+  return g;
+}
+// 上の「流れ」：上昇 → ふくらむ → 冷える → 青い線 → 雲（いま進んだ所まで色がつく）
+function chain(W){
+  if(!S.chainL || S.chain <= 0) return '';
+  const L = S.chainL, cw = L.map(t => t.length * 11 + 10), gap = 11;
+  let x = (W - (cw.reduce((a, b) => a + b, 0) + gap * (L.length - 1))) / 2, g = '';
+  const cols = ['var(--warm)', 'var(--air)', 'var(--hot)', 'var(--blue)', 'var(--sub)'];
+  L.forEach((t, i) => {
+    const on = cl(S.chain - i), cur = on > 0 && S.chain < i + 1.5;
+    g += `<g opacity="${.3 + .7 * on}"><rect x="${x}" y="5" width="${cw[i]}" height="19" rx="9.5" fill="var(--card)" stroke="${cols[i]}" stroke-width="${cur ? 2.4 : 1.2}"/>`;
+    g += T(x + cw[i] / 2, 19, t, sz(11, cols[i], 1) + ' text-anchor="middle"') + '</g>';
+    if(i < L.length - 1) g += `<g opacity="${.3 + .7 * cl(S.chain - i - 1)}">` + arrow(x + cw[i] + 1.5, 14.5, x + cw[i] + gap - 1.5, 14.5, 'var(--sub)', 1.4) + '</g>';
+    x += cw[i] + gap;
+  });
+  return g;
+}
+// (3)⑤ は「露点」が答えなので、その問題だけ図では「青い線」とよぶ
+const DPW = () => Q[tab] && Q[tab].k === 'a5' ? '青い線' : '露点';
+const FLOW = () => ['上昇', 'ふくらむ', '冷える', DPW(), '雲'];
+function drawSky(){
+  const W = S.panel ? 260 : 360, X = 130;
+  let g = skyBase(W);
+  // 太陽と地面のあたたまり
+  if(S.heat){
+    g += `<g opacity="${S.heat}"><circle cx="30" cy="30" r="13" fill="var(--sun)"/>`;
+    for(let k = 0; k < 8; k++){ const a = k * Math.PI / 4; g += `<line x1="${30 + 17 * Math.cos(a)}" y1="${30 + 17 * Math.sin(a)}" x2="${30 + 23 * Math.cos(a)}" y2="${30 + 23 * Math.sin(a)}" stroke="var(--sun)" stroke-width="2" stroke-linecap="round"/>`; }
+    g += arrow(42, 44, 96, 186, 'var(--sun)', 1.6) + arrow(54, 38, 170, 186, 'var(--sun)', 1.6);
+    const ph = reduce ? 0 : now * 2;
+    [70, 110, 150, 190, 230].forEach((x, i) => {
+      const o = (ph + i * .37) % 1;
+      g += `<path d="M${x} ${196 - 16 * o} q4 -5 0 -10 q-4 -5 0 -10" fill="none" stroke="var(--warm)" stroke-width="1.6" opacity="${(1 - o) * .9}"/>`;
+    });
+    g += '</g>';
+    g += T(200, 214, '地面があたたまる', sz(11, 'var(--ink)', 1) + ` opacity="${S.heat}"`);
+  }
+  // X–Y の線
+  const by = yA(baseOf(S.T0, S.dpv));
+  if(S.flash) g += `<rect x="14" y="${by - 6}" width="${W - 24}" height="12" rx="6" fill="var(--blue)" opacity="${S.flash * (.18 + (reduce ? 0 : .12 * Math.sin(now * 6)))}"/>`;
+  g += `<line x1="18" y1="${by}" x2="${W - 14}" y2="${by}" stroke="var(--sub)" stroke-width="1.4" stroke-dasharray="6 4"/>`;
+  g += T(5, by + 4, 'X', sz(12, 'var(--ink)', 1)) + T(W - 11, by + 4, 'Y', sz(12, 'var(--ink)', 1));
+  if(S.ice){
+    const iy = Math.min(yA(S.ice0), 196);
+    g += `<line x1="18" y1="${iy}" x2="${W - 14}" y2="${iy}" stroke="var(--ice)" stroke-width="1.6" stroke-dasharray="3 3"/>`;
+    g += T(W - 16, iy - 4, S.ice0 < 50 ? '地上まで0℃以下' : '0℃の高さ', sz(11, 'var(--ice)', 1) + ' text-anchor="end" ' + halo);
+  }
+  if(S.fallOn) g += fall(X, S.alt);
+  g += parcel(X, S.alt, S.T0, S.dpv, {warm: S.heat, label: 'A'});
+  return g + chain(W) + panel();
+}
+function drawTwo(){
+  let g = skyBase(360);
+  const L = [[95, 15], [235, 5]];
+  L.forEach(([x, dp]) => {
+    const b = baseOf(25, dp), by = yA(b), c = cl((S.alt - b) / 200 + 1);
+    g += `<g opacity="${c}"><line x1="${x - 58}" y1="${by}" x2="${x + 58}" y2="${by}" stroke="var(--sub)" stroke-width="1.4" stroke-dasharray="6 4"/>`;
+    g += '</g>';
+    // 雲ができたら、そのかたまり（雲）はその高さにとどまる
+    g += parcel(x, Math.min(S.alt, b + 260), 25, dp);
+    g += `<rect x="${x - 40}" y="202" width="80" height="16" rx="4" fill="var(--card)"/>` + T(x, 214, dp > 10 ? '露点が高い' : '露点が低い', sz(12, 'var(--blue)', 1) + ' text-anchor="middle"');
+  });
+  g += T(8, 18, '地表の気温はどちらも同じ', sz(11.5, 'var(--sub)') + ' ' + halo);
+  if(S.cmp){
+    // 2つの雲ができた高さのちがい
+    const y1 = yA(baseOf(25, 15)), y2 = yA(baseOf(25, 5));
+    g += `<g opacity="${S.cmp}"><line x1="153" y1="${y1}" x2="200" y2="${y1}" stroke="var(--sub)" stroke-width="1.2" stroke-dasharray="2 3"/>`;
+    g += arrow(186, y1 - 2, 186, y2 + 2, 'var(--grav)', 2.6) + '</g>';
+  }
+  return g;
+}
+
+function draw(){
+  now = performance.now() / 1000;
+  svg.innerHTML = ({sky:drawSky, two:drawTwo})[S.mode]();
+}
+(function loop(){ if(S.mode) draw(); requestAnimationFrame(loop); })();
+
+// ---------- アニメの部品 ----------
+const cap = t => { $('cap').innerHTML = `<span>${t}</span>`; };
+const wait = (ms, tk) => new Promise((res, rej) => setTimeout(() => tk === token ? res() : rej(0), reduce ? 0 : ms));
+function tw(to, ms, tk){
+  const from = {}; for(const k in to) from[k] = S[k];
+  return new Promise((res, rej) => {
+    if(reduce){ Object.assign(S, to); return res(); }
+    const t0 = performance.now();
+    const step = t => {
+      if(tk !== token) return rej(0);
+      const p = Math.min(1, (t - t0) / ms), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      for(const k in to) S[k] = from[k] + (to[k] - from[k]) * e;
+      if(p < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+const C = (c, s) => `<span style="color:var(--${c})">${s}</span>`;
+
+// ---------- 穴うめの文 ----------
+let tab = 0, token = 0;
+const shown = new Set(), seen = new Set();
+const W = {a1:`上昇気流${R('じょうしょうきりゅう')}`, a2:'低い', a3:`膨張${R('ぼうちょう')}`, a4:'下がる', a5:`露点${R('ろてん')}`, a6:`凝結${R('ぎょうけつ')}`};
+const NUM = k => '①②③④⑤⑥'[+k[1] - 1];
+const bl = k => Q[tab].k === k ? `<span class="blank">（${NUM(k)}）</span>` : seen.has(k) ? `<u>${W[k]}</u>` : `（${NUM(k)}）`;
+const S1 = () => `地表付近の空気があたためられると、${bl('a1')}ができる。`;
+const S2 = () => `上空の気圧は${bl('a2')}ので、上昇した空気は${bl('a3')}し、気温が${bl('a4')}。`;
+const S3 = () => `上昇した空気が X–Y で${bl('a5')}に達すると、水蒸気は${bl('a6')}し始め、水滴ができる。これが雲である。`;
+
+// ---------- 問題 ----------
+const Q = [
+  { t:'(1)', q:() => '空気のかたまり A のまわりの気圧は、高度が高くなるにつれてどうなるか。',
+    a:'低くなる', w:'高い所ほど、その上にある空気が少ないので、気圧は低くなる。',
+    async run(tk){
+      base('sky', {panel:'press', arr:1});
+      cap(`${C('press', '紫の矢印')}は、まわりの空気が A をおす力。右は、A のまわりの気圧`);
+      await wait(2400, tk);
+      cap('A が上昇していくと……');
+      await tw({alt:4000}, 4200, tk);
+      cap('高度が高くなるにつれて、まわりの気圧はどうなっている？');
+    }},
+  { t:'(2)①', q:() => '(1) のとき、空気のかたまり A の<b>体積</b>はどう変化していくか。',
+    a:'大きくなる', w:'まわりからおす力（気圧）が弱くなるので、A は中からおし広げられてふくらむ（膨張する）。',
+    async run(tk){
+      base('sky', {arr:1, ghost:1});
+      cap('灰色の点線の円は、地表にいたときの A の大きさ');
+      await wait(2200, tk);
+      cap(`上空ほど、${C('press', 'まわりからおす力')}が弱くなると……`);
+      await tw({alt:4600, grow:1}, 5200, tk);
+      cap('灰色の円とくらべて、A の体積は、どうなった？');
+    }},
+  { t:'(2)②', q:() => '(1) のとき、空気のかたまり A の<b>温度</b>はどう変化していくか。',
+    a:'下がっていく', w:'空気は膨張すると温度が下がる。',
+    async run(tk){
+      base('sky', {panel:'temp'});
+      base('sky', {panel:'temp', dp:1, ghost:1, chainL:FLOW()});
+      cap(`右の温度計は、A の温度。${C('blue', '青い線（露点）')}は、水蒸気が水滴に変わり始める温度`);
+      await wait(2600, tk);
+      cap('Aが上昇すると、まわりの気圧が下がってAはふくらむ……');
+      await tw({chain:1}, 300, tk);
+      await tw({alt:900, chain:2, grow:1}, 3000, tk);
+      cap(`ふくらむと、Aの温度は${C('hot', '下がっていく')}`);
+      await tw({alt:1950, chain:3}, 3200, tk);
+      cap(`X–Y で、温度が${C('blue', '露点')}まで下がると……`);
+      await tw({alt:2000, chain:4, flash:1}, 600, tk);
+      await wait(1200, tk);
+      cap('水蒸気が水滴に変わり、雲ができはじめる');
+      await tw({alt:2700, chain:5, flash:0}, 2600, tk);
+      await wait(800, tk);
+      cap('A の温度は、上昇するにつれてどうなっていく？');
+    }},
+  { t:'(3)①', k:'a1', q:S1,
+    a:W.a1, w:'あたためられた空気は軽く（密度が小さく）なり、上へのぼる。この上向きの空気の流れが上昇気流。',
+    async run(tk){
+      base('sky');
+      cap('太陽の光で地面があたたまり、そのすぐ上の空気もあたためられる');
+      await tw({heat:1}, 1500, tk);
+      await wait(1500, tk);
+      cap(`あたためられた空気は、まわりより軽くなって……`);
+      await tw({up:1}, 400, tk);
+      await tw({alt:1700}, 4000, tk);
+      cap('このように、空気が上へ向かって動く流れを何という？');
+    }},
+  { t:'(3)②', k:'a2', q:S2,
+    a:'低い', w:'高い所ほど、その上にある空気が少ないので、気圧は低い。',
+    async run(tk){
+      base('sky', {panel:'press', arr:1});
+      cap(`${C('press', '紫の矢印')}は、まわりの空気がかたまりをおす力。右は、まわりの気圧`);
+      await wait(2400, tk);
+      cap('かたまりが上昇していくと……');
+      await tw({alt:4000}, 4200, tk);
+      cap('上空ほど、まわりの気圧はどうなっている？');
+    }},
+  { t:'(3)③', k:'a3', q:S2,
+    a:W.a3, w:'まわりからおす力が弱くなるので、空気のかたまりは中からおし広げられてふくらむ（膨張する）。',
+    async run(tk){
+      base('sky', {arr:1, ghost:1});
+      cap(`灰色の点線の円は、地表にいたときのかたまりの大きさ`);
+      await wait(2200, tk);
+      cap(`上空ほど、${C('press', 'まわりからおす力')}が弱くなると……`);
+      await tw({alt:4600, grow:1}, 5200, tk);
+      cap('灰色の円とくらべて、かたまりの大きさは、どうなった？');
+    }},
+  { t:'(3)④', k:'a4', q:S2,
+    a:'下がる', w:'空気は膨張すると温度が下がる。',
+    async run(tk){
+      base('sky', {panel:'temp'});
+      base('sky', {panel:'temp', dp:1, ghost:1, chainL:FLOW()});
+      cap(`右の温度計は、かたまりの温度。${C('blue', '青い線（露点）')}は、水蒸気が水滴に変わり始める温度`);
+      await wait(2600, tk);
+      cap('かたまりが上昇すると、まわりの気圧が下がってかたまりはふくらむ……');
+      await tw({chain:1}, 300, tk);
+      await tw({alt:900, chain:2, grow:1}, 3000, tk);
+      cap(`ふくらむと、かたまりの温度は${C('hot', '下がっていく')}`);
+      await tw({alt:1950, chain:3}, 3200, tk);
+      cap(`X–Y で、温度が${C('blue', '露点')}まで下がると……`);
+      await tw({alt:2000, chain:4, flash:1}, 600, tk);
+      await wait(1200, tk);
+      cap('水蒸気が水滴に変わり、雲ができはじめる');
+      await tw({alt:2700, chain:5, flash:0}, 2600, tk);
+      await wait(800, tk);
+      cap('かたまりの温度は、上昇するにつれてどうなっていく？');
+    }},
+  { t:'(3)⑤', k:'a5', q:S3,
+    a:W.a5, w:'空気中の水蒸気が水滴に変わり始める温度が露点。上昇した空気の温度が露点まで下がる高さが X–Y。',
+    async run(tk){
+      base('sky', {panel:'temp', dp:1, ghost:1, chainL:FLOW()});
+      cap(`${C('blue', '青い線')}は、この空気の水蒸気が水滴に変わり始める温度`);
+      await wait(2400, tk);
+      cap('かたまりは上昇してふくらみ、温度が下がっていく');
+      await tw({chain:1}, 300, tk);
+      await tw({alt:1950, chain:3, grow:1}, 4400, tk);
+      cap(`X–Y で、かたまりの温度が${C('blue', '青い線')}と同じに！`);
+      await tw({alt:2000, chain:4, flash:1}, 600, tk);
+      await wait(1400, tk);
+      cap('ここから上では、水蒸気が水滴に変わって雲ができる');
+      await tw({alt:2700, chain:5, flash:0}, 2600, tk);
+      await wait(800, tk);
+      cap('水蒸気が水滴に変わり始める、この温度を何という？');
+    }},
+  { t:'(3)⑥', k:'a6', q:S3,
+    a:W.a6, w:'水蒸気（気体）が冷やされて水滴（液体）に変わることを凝結という。小さな水滴の集まりが雲。',
+    async run(tk){
+      base('sky', {panel:'zoom', alt:1500});
+      cap('かたまりの中を拡大して見てみよう（青い点＝水蒸気）');
+      await wait(2000, tk);
+      await tw({alt:2550}, 4200, tk);
+      cap('目に見えない水蒸気が、目に見える水滴に。この変化を何という？');
+    }},
+  { t:'(4)', q:() => '露点が低い場合は、露点が高い場合に比べて、雲が発生する高さはどうなるか。',
+    a:'高くなる', w:'露点が低いと、そこまで冷えるのに、より高く上昇しなければならない。',
+    async run(tk){
+      base('two');
+      cap(`どちらも地表の気温は同じ。右は左より${C('blue', '露点が低い')}`);
+      await wait(2600, tk);
+      cap('2つのかたまりを同時に上昇させると……');
+      await tw({alt:2260}, 3600, tk);
+      cap('左は、この高さで雲ができた（雲はこの高さにとどまる）');
+      await wait(1600, tk);
+      cap('右は、まだ雲ができない。さらに上昇すると……');
+      await tw({alt:4260}, 3600, tk);
+      cap('右も、ここでやっと雲ができた');
+      await tw({cmp:1}, 800, tk);
+      await wait(1400, tk);
+      cap('露点が低い右の空気は、雲ができる高さがどうなった？');
+    }},
+  { t:'(5)', q:() => '数 km の上空で温度が 0℃以下になると、水滴はどのようなものに変わり始めるか。',
+    a:`氷の粒${R('こおりのつぶ')}`, w:'0℃以下の上空では、水滴の一部が氷の粒に変わり始める。雲は水滴と氷の粒でできている。',
+    async run(tk){
+      base('sky', {panel:'temp', ice:1, alt:2300});
+      cap('雲のつぶ（水滴）は、上昇気流でさらに上へ運ばれる');
+      await wait(2000, tk);
+      await tw({alt:4700}, 4800, tk);
+      cap(`${C('ice', '0℃の高さ')}をこえると、水滴は何に変わり始める？`);
+    }},
+  { t:'(6)', q:() => '(5) の粒が、とちゅうでとけずに地面に落ちてきたものを何というか。1つ書け。',
+    a:'雪', w:'氷の粒が大きく重くなって落ち、とけずに地面にとどいたものが雪（あられ・ひょうも氷の粒）。とちゅうでとけると雨になる。',
+    async run(tk){
+      base('sky', {ice:1, alt:4500, fallOn:1});
+      cap('雲の中の氷の粒は大きく重くなり、やがて落ち始める');
+      await wait(1600, tk);
+      await tw({fall:1}, 3600, tk);
+      cap(`${C('ice', '0℃の高さ')}より下はあたたかいので、とけて雨に`);
+      await wait(2400, tk);
+      S.fall = 0;
+      cap('では、冬など地上近くまで 0℃以下だと……');
+      await tw({ice0:0}, 1800, tk);
+      await tw({fall:1}, 3600, tk);
+      cap('とけずに地面に落ちてきたものを何という？');
+    }},
+];
+
+// ---------- 画面 ----------
+// アニメが動いている間は「次へ」を押せない（説明の切り替わりで止まっているときの「つづき」は押せる）
+let running = false;
+function play(){
+  const tk = ++token;
+  running = true; render();
+  Q[tab].run(tk).then(() => wait(400, tk)).then(() => { if(tk === token){ running = false; render(); } }).catch(() => {});
+}
+function render(){
+  $('tabs').innerHTML = Q.map((x, i) =>
+    `<button role="tab" aria-selected="${i === tab}" class="${shown.has(i) ? 'done' : ''}" data-i="${i}">${x.t}</button>`).join('');
+  const x = Q[tab];
+  $('q').innerHTML = `<span class="no">${x.t}</span>${x.q()}`;
+  if(shown.has(tab)){
+    $('rv').className = 'reveal';
+    $('rv').innerHTML = `<span class="a">${x.a}</span><span class="why">${x.w}</span>`;
+    $('next').textContent = tab < Q.length - 1 ? `次の問題 ${Q[tab + 1].t} へ ▶` : '(1) にもどる';
+  } else {
+    $('rv').className = 'reveal wait';
+    $('rv').textContent = started ? 'アニメを見て考えよう。「次へ」で答えが出ます。' : 'まず問題を読もう。「次へ」でアニメが始まります。';
+    $('next').classList.toggle('busy', started && running);
+    $('next').textContent = started ? '次へ（答えを見る）' : '次へ（アニメを見る）';
+  }
+}
+let started = false;
+function preview(){
+  token++;
+  Q[tab].run(token).catch(() => {});
+  token++;
+  cap('問題を読んだら「次へ」を押そう。アニメが始まります');
+}
+function reveal(){ shown.add(tab); if(Q[tab].k) seen.add(Q[tab].k); render(); }
+$('next').onclick = () => {
+  if(!started){ started = true; play(); }
+  else if(running) return;
+  else if(!shown.has(tab)) reveal();
+  else go((tab + 1) % Q.length);
+};
+function go(i){
+  tab = i; shown.delete(i); started = false; running = false;
+  render(); preview();
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) go(+b.dataset.i); });
+$('play').onclick = () => { if(!started){ started = true; render(); } play(); };
+
+function fixAnsHeight(){
+  const box = document.querySelector('.ans'), keep = new Set(shown), keepSeen = new Set(seen), t0 = tab;
+  box.style.minHeight = '';
+  Object.keys(W).forEach(k => seen.add(k));
+  let h = 0;
+  Q.forEach((_, i) => { tab = i; shown.add(i); render(); h = Math.max(h, box.offsetHeight); });
+  shown.clear(); keep.forEach(i => shown.add(i));
+  seen.clear(); keepSeen.forEach(k => seen.add(k));
+  tab = t0; render();
+  box.style.minHeight = h + 'px';
+}
+addEventListener('resize', fixAnsHeight);
+document.fonts && document.fonts.ready.then(fixAnsHeight);
+
+render(); fixAnsHeight();
+preview();
+})();
+</script>
+<!-- autofit: 画面サイズに合わせて全体を拡大（スマホは今まで通り、タブレットは画面いっぱい） -->
+<script>
+(() => {
+  const root = document.documentElement;
+  const MIN_W = 600;   // これより狭い画面（スマホ）は拡大しない
+  const BASE_W = 360;  // 拡大後も、ページの横幅はこれ以上を保つ
+  const overflows = () => {
+    const y = scrollY;
+    scrollTo(0, 1e6);
+    const o = scrollY > 1;
+    scrollTo(0, y);
+    return o;
+  };
+  function fit(){
+    const W = innerWidth, H = innerHeight;
+    root.style.zoom = '';
+    if(W < MIN_W || !('zoom' in root.style)) return;
+    let lo = 1, hi = Math.max(1, W / BASE_W);
+    root.style.zoom = hi;
+    if(!overflows()) return;
+    for(let i = 0; i < 9; i++){
+      const m = (lo + hi) / 2;
+      root.style.zoom = m;
+      if(overflows()) hi = m; else lo = m;
+    }
+    root.style.zoom = Math.max(1, lo * 0.95);
+    scrollTo(0, 0);
+  }
+  let raf = 0;
+  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTimeout(fit, 0)); };
+  addEventListener('resize', later);
+  addEventListener('orientationchange', later);
+  fit();
+  document.fonts && document.fonts.ready.then(later);
+  setTimeout(later, 400);
+})();
+</script>
+</body></html>
+
+</body></html>

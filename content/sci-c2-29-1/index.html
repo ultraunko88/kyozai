@@ -1,0 +1,547 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!-- stepper: 説明文が切り替わる所でアニメを止め「次へ」で進める＋止める／戻る／最初にもどる -->
+<script>
+(() => {
+  const RN = performance.now.bind(performance), rRAF = window.requestAnimationFrame.bind(window);
+  const rST = window.setTimeout.bind(window), rCT = window.clearTimeout.bind(window);
+  let off = 0, warp = 0, pausedAt = null, seq = 1e7, fast = false;
+  const vnow = () => (pausedAt === null ? RN() : pausedAt) - off + warp;
+  performance.now = vnow;
+  // 早送り中（「戻る」で途中まで再現するとき）は、描画の1コマを待たずに次々と進める（1コマ＝50ms）
+  const rCAF = window.cancelAnimationFrame.bind(window), fq = new Map(), mc = new MessageChannel();
+  let fqOn = false;
+  const flush = () => {
+    fqOn = false;
+    const list = [...fq.values()]; fq.clear();
+    if(fast && pausedAt === null){ warp += 50; const t = vnow(); list.forEach(cb => cb(t)); }
+    else list.forEach(cb => rRAF(() => cb(vnow())));
+  };
+  mc.port1.onmessage = flush;
+  window.requestAnimationFrame = cb => {
+    if(fast){ const id = ++seq; fq.set(id, cb); if(!fqOn){ fqOn = true; mc.port2.postMessage(0); } return id; }
+    return rRAF(() => cb(vnow()));
+  };
+  window.cancelAnimationFrame = id => { if(fq.has(id)) fq.delete(id); else rCAF(id); };
+  const timers = new Map();
+  window.setTimeout = (fn, ms, ...a) => {
+    const id = ++seq, t = {h:null, due: vnow() + (+ms || 0)};
+    t.arm = () => {
+      if(pausedAt !== null){ t.h = null; return; }
+      t.h = rST(() => {
+        t.h = null;
+        if(pausedAt !== null) return t.arm();
+        if(vnow() < t.due - 1){
+          if(!fast) return t.arm();
+          let min = Infinity; timers.forEach(o => { if(o.due < min) min = o.due; });
+          if(t.due > min + 0.5) return t.arm();
+          warp += t.due - vnow();
+        }
+        timers.delete(id);
+        typeof fn === 'function' ? fn(...a) : (0, eval)(fn);
+      }, fast ? 0 : Math.max(0, t.due - vnow()));
+    };
+    timers.set(id, t); t.arm(); return id;
+  };
+  window.clearTimeout = id => { const t = timers.get(id); if(t){ if(t.h) rCT(t.h); timers.delete(id); } else rCT(id); };
+  const rearm = () => timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } t.arm(); });
+  const anims = () => document.getAnimations ? document.getAnimations() : [];
+  const why = new Set();
+  function hold(k){ why.add(k); if(pausedAt !== null) return; pausedAt = RN();
+    timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } }); anims().forEach(a => { try{ a.pause(); }catch(e){} }); }
+  function release(k){ why.delete(k); if(why.size || pausedAt === null) return;
+    off += RN() - pausedAt; pausedAt = null; timers.forEach(t => t.arm());
+    anims().forEach(a => { try{ if(a.playState === 'paused') a.play(); }catch(e){} }); }
+  addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const capEl = $('capT') || $('cap') || document.querySelector('.cap');
+    const playBtn = $('play') || $('replay');
+    let next = $('next'), ownNext = false;
+    if(!capEl || !playBtn) return;
+    const st = document.createElement('style');
+    st.textContent = '#play,#replay,#bk,#pz,#gnext{flex:none;padding-left:10px!important;padding-right:10px!important;white-space:nowrap}#bk:disabled{opacity:.4}#gnext[hidden]{display:none!important}.gated{animation:gp 1.2s ease-in-out infinite}@keyframes gp{50%{opacity:.75}}@media (prefers-reduced-motion:reduce){.gated{animation:none}}@media (max-width:480px){#play,#replay,#bk,#pz{padding-left:7px!important;padding-right:7px!important;font-size:13px!important}#next,#gnext{font-size:13px!important;padding-left:6px!important;padding-right:6px!important;letter-spacing:0!important}}';
+    document.head.appendChild(st);
+    playBtn.textContent = '最初にもどる';
+    const bk = document.createElement('button'); bk.id = 'bk'; bk.type = 'button'; bk.textContent = '戻る'; playBtn.after(bk);
+    const pz = document.createElement('button'); pz.id = 'pz'; pz.type = 'button'; bk.after(pz);
+    if(!next){ next = document.createElement('button'); next.id = 'gnext'; next.type = 'button'; next.className = 'primary'; next.hidden = true; next.textContent = '次へ ▶'; pz.after(next); ownNext = true; }
+    let userPause = false;
+    const showPz = () => { pz.textContent = userPause ? '▶ 再開' : '⏸ 止める'; pz.setAttribute('aria-pressed', userPause); };
+    showPz();
+    const unpause = () => { if(userPause){ userPause = false; release('user'); showPz(); } };
+    pz.addEventListener('click', () => { userPause = !userPause; userPause ? hold('user') : release('user'); showPz(); });
+
+    // この問題を開いてからの「進んだ操作」の記録（'gate'＝説明のつづき、それ以外＝押したボタン）
+    let log = [];
+    const updBk = () => { bk.disabled = !log.length; };
+    const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+    const curTab = () => tabs().findIndex(b => b.getAttribute('aria-selected') === 'true');
+    const locOf = el => {
+      const sel = el.id ? '#' + el.id : el.dataset && el.dataset.s != null ? `[data-s="${el.dataset.s}"]`
+        : el.classList.contains('node') ? '.node' : el.tagName.toLowerCase();
+      return {sel, i: [...document.querySelectorAll(sel)].indexOf(el)};
+    };
+    const hit = el => el && el.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window}));
+
+    let shownHTML = capEl.innerHTML, shownTxt = capEl.textContent.trim(), pend = null, savedLabel = '', userAct = false;
+    const GL = '次へ ▶（つづき）';
+    const obs = new MutationObserver(() => {
+      const txt = capEl.textContent.trim();
+      if(txt === shownTxt) return;
+      if(userAct || !shownTxt || !txt || txt.startsWith(shownTxt)){ shownHTML = capEl.innerHTML; shownTxt = txt; return; }
+      pend = {html:capEl.innerHTML, txt};
+      capEl.innerHTML = shownHTML; obs.takeRecords();
+      hold('gate');
+      if(ownNext) next.hidden = false;
+      else if(next.textContent !== GL){ savedLabel = next.textContent; next.textContent = GL; }
+      next.classList.add('gated');
+      if(rq) pump();
+    });
+    obs.observe(capEl, {childList:true, subtree:true, characterData:true});
+    function endGate(show){
+      if(!pend) return;
+      if(show){ capEl.innerHTML = pend.html; shownHTML = pend.html; shownTxt = pend.txt; obs.takeRecords(); log.push('gate'); updBk(); }
+      pend = null; next.classList.remove('gated');
+      if(ownNext) next.hidden = true; else if(next.textContent === GL) next.textContent = savedLabel;
+      release('gate');
+    }
+    const ctl = e => e.target.closest && e.target.closest('button,input,select,[role="button"],[role="tab"],.node');
+    document.addEventListener('click', e => {
+      const c = ctl(e); if(!c || c === pz || c === bk) return;
+      if(c === next && pend){ e.preventDefault(); e.stopImmediatePropagation(); unpause(); endGate(true); return; }
+      if(c === playBtn){
+        // 「最初にもどる」＝いま開いている問題を最初から（問題を開いた直後の状態へ）
+        const t = tabs()[curTab()];
+        if(t){ e.preventDefault(); e.stopImmediatePropagation(); hit(t); return; }
+      }
+      endGate(false); unpause();
+      userAct = true; rST(() => { userAct = false; }, 0);
+      if(c.getAttribute('role') === 'tab'){ log = []; updBk(); return; }
+      if(c.matches('input,select')) return;
+      const before = curTab();
+      log.push(locOf(c)); updBk();
+      rST(() => { if(curTab() !== before){ log = []; updBk(); } }, 0);
+    }, true);
+    ['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => {
+      if(e.target === pz || e.target === bk) return;
+      if(t === 'input'){ endGate(false); unpause(); }
+      userAct = true; rST(() => { userAct = false; }, 0);
+    }, true));
+
+    // 「戻る」＝この問題を最初からやり直し、1つ前の所まで早送りで再現する
+    let rq = null, guard = 0;
+    function finish(){
+      rq = null; rCT(guard);
+      if(fast){ fast = false; rearm(); }
+    }
+    function pump(){
+      while(rq && rq.length){
+        const a = rq[0];
+        if(a === 'gate'){ if(!pend) return; rq.shift(); endGate(true); continue; }
+        rq.shift();
+        const el = document.querySelectorAll(a.sel)[a.i];
+        if(!el){ finish(); return; }
+        hit(el);
+      }
+      finish();
+    }
+    bk.addEventListener('click', () => {
+      if(!log.length || rq) return;
+      const want = log.slice(0, -1), t = tabs()[curTab()];
+      unpause();
+      if(!t) return;
+      hit(t);                       // 問題の最初へ（ここで記録は空になる）
+      if(!want.length){ updBk(); return; }
+      rq = want; fast = true; rearm();
+      guard = rST(finish, 8000);    // 念のため：再現できなければ早送りをやめる
+      pump();
+    });
+    updBk();
+  });
+})();
+</script>
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>中2 p29 問1 目と耳のつくり〔動物〕</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#eef3f6; --card:#ffffff; --ink:#17232d; --sub:#5a6b78; --line:#cdd8e0;
+  --eyeFill:#f7fafc; --lens:#d8ecf8; --iris:#8a5a2b; --ret:#e0874a; --skin:#f6dcc6;
+  --bone:#b9a06a; --nerve:#e0a400; --light:#f2b705; --sound:#1d6fc0; --brain:#f3c2c8;
+  --hot:#d2453b; --btn:#17232d; --btnInk:#ffffff; --soft:#e3ebf0; --hl:#fff1c9;
+  --f:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --eyeFill:#1f2c35; --lens:#1e4258; --iris:#c08a55; --ret:#ff9c5e; --skin:#5a4436;
+  --bone:#d6bf86; --nerve:#ffc933; --light:#ffd23f; --sound:#5fb0ff; --brain:#7a4450;
+  --hot:#ff6b5f; --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --eyeFill:#1f2c35; --lens:#1e4258; --iris:#c08a55; --ret:#ff9c5e; --skin:#5a4436;
+  --bone:#d6bf86; --nerve:#ffc933; --light:#ffd23f; --sound:#5fb0ff; --brain:#7a4450;
+  --hot:#ff6b5f; --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);margin:0}
+body{color:var(--ink);font-family:var(--f);font-size:14px;line-height:1.5;padding:8px 12px calc(64px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+button{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;padding:6px 10px;font-weight:500}
+button:focus-visible{outline:2px solid var(--sound);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:700}
+.prob{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;line-height:1.55}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cap{background:var(--hl);padding:5px 10px;font-size:13px;font-weight:700;min-height:48px;display:flex;align-items:center;line-height:1.4}
+/* 説明文の行数が変わっても図の枠の高さが変わらないように、最大の高さを最初から確保 */
+@media (max-width:359px){.cap{min-height:66px}}
+svg{display:block;width:100%;height:auto}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.tabs button{padding:4px 0;font-size:13.5px}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+.ans{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;min-height:158px;font-size:13px}
+.q{margin:0 0 5px}
+.box{border:1px solid var(--line);border-radius:6px;padding:4px 8px;margin:0 0 5px;line-height:1.7}
+.blank{display:inline-block;min-width:4.5em;text-align:center;border-bottom:2px solid var(--ink);font-weight:700}
+.row{display:grid;grid-template-columns:2.6em 1fr;gap:0 6px;padding:3px 0;border-top:1px dashed var(--line)}
+.row:first-of-type{border-top:0}
+.k{font-weight:700;color:var(--sub)}
+.v{font-weight:700;font-size:15px;color:var(--hot)}
+.v.wait{color:var(--sub);font-weight:500;font-size:13px}
+.v.new{animation:pop .35s ease-out}
+.yomi{font-size:.68em;font-weight:500;color:var(--sub);margin-left:1px;white-space:nowrap}
+.m{grid-column:2;color:var(--sub);font-size:12.5px;line-height:1.45}
+@keyframes pop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.bar div{max-width:520px;margin:0 auto;display:flex;gap:8px}
+.bar button{padding:9px 0;font-size:14.5px}
+#replay{flex:1}
+#next{flex:2}
+@media (prefers-reduced-motion:reduce){.v.new{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="prob">図1はヒトの<b>目</b>、図2は<b>耳</b>のつくりを模式的に表したものである。</div>
+
+  <div class="stage">
+    <div class="cap" id="cap" aria-live="polite"></div>
+    <svg id="svg" viewBox="0 0 360 212" role="img" aria-label="ヒトの目と耳のつくりの図"></svg>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ans" id="ans"></div>
+</div>
+<div class="bar"><div>
+  <button id="replay">▶ もう一度</button>
+  <button id="next" class="primary">次へ ▶</button>
+</div></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const svg = $('svg');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = v => Math.max(0, Math.min(1, v));
+
+// ---- 問題データ ----
+const Q = [
+  { t:'(1)', q:'図1・図2の器官は、それぞれどのような刺激を受けとるか。',
+    hi:'', cap:'目と耳は、それぞれ何を受けとる器官だろう？',
+    steps:[
+      {k:'図1', a:'光', anim:'light', cap:'光が目に入り、奥の網膜に集まる → 目は<span style="color:var(--light)">光</span>を受けとる',
+       m:'目は光の刺激を受けとる感覚器官（視覚）。'},
+      {k:'図2', a:'音', anim:'sound', cap:'音（空気のふるえ）が耳の穴に入り、奥へ伝わる → 耳は<span style="color:var(--sound)">音</span>を受けとる',
+       m:'耳は音の刺激を受けとる感覚器官（聴覚）。'} ]},
+  { t:'(2)', q:'図1のa、b、cの名前を書け。',
+    hi:'abc', cap:'図1のa・b・cの部分に注目しよう',
+    steps:[
+      {k:'a', a:'水晶体', anim:'lens', cap:'a：凸レンズのはたらきで光を曲げ、網膜の上に像をつくる',
+       m:'凸レンズのはたらきをする部分（「レンズ」とも言う）。光を曲げて網膜に像を結び、厚さを変えてピントを合わせる。'},
+      {k:'b', a:'虹彩', anim:'iris', cap:'b：ひとみの大きさを変えて、目に入る光の量を調節する',
+       m:'明るいとひとみを小さく、暗いと大きくして、入る光の量を調節する。'},
+      {k:'c', a:'網膜', anim:'retina', cap:'c：像がうつる膜。光の刺激を受けとり、信号に変える',
+       m:'光を感じる細胞が並んでいて、光の刺激を信号に変える。'} ]},
+  { t:'(3)', q:'図2のd、e、fの名前を書け。',
+    hi:'def', cap:'図2のd・e・fの部分に注目しよう',
+    steps:[
+      {k:'d', a:'鼓膜', anim:'drum', cap:'d：音（空気のふるえ）を受けて振動するうすい膜',
+       m:'音を受けとって振動する、うすい膜。'},
+      {k:'e', a:'耳小骨', anim:'bones', cap:'e：鼓膜の振動を、奥のうずまき管へ伝える小さな骨',
+       m:'3つの小さな骨。鼓膜の振動を大きくして奥へ伝える。'},
+      {k:'f', a:'うずまき管', anim:'cochlea', cap:'f：振動を受けとり、信号に変える',
+       m:'中は液体で満たされ、音の刺激を受けとる細胞がある。振動を信号に変える。'} ]},
+  { t:'(4)', q:'(　)に当てはまる言葉を書け。',
+    box:'図1、2の感覚器官で刺激が受けとられると、（<span class="blank" id="b0">①</span>）に信号が伝えられ、さらに（<span class="blank" id="b1">②</span>）へと伝わって認識される。',
+    hi:'', cap:'受けとった刺激の信号は、どこを通ってどこへ行く？', idle:'idle4',
+    steps:[
+      {k:'①', a:'感覚神経', anim:'nerve', cap:'網膜・うずまき管で生まれた信号が<span style="color:var(--nerve)">感覚神経</span>を通っていく',
+       m:'感覚器官で生まれた信号を、脳などへ伝える神経。'},
+      {k:'②', a:'脳', anim:'brain', cap:'信号が<span style="color:var(--hot)">脳</span>に届いて、はじめて「見えた」「聞こえた」とわかる',
+       m:'信号を受けとり、何が見えたか・聞こえたかを判断（認識）する。'} ]},
+];
+const FOCUS = {lens:'a', iris:'b', retina:'c', drum:'d', bones:'e', cochlea:'f'};
+
+// 難しい用語のよみがなを、用語のすぐ横に小さく添える（1つの文で最初の1回だけ）
+const YOMI = {'感覚神経':'かんかくしんけい','感覚器官':'かんかくきかん','水晶体':'すいしょうたい','網膜':'もうまく','鼓膜':'こまく',
+  '耳小骨':'じしょうこつ','虹彩':'こうさい','うずまき管':'うずまきかん','凸レンズ':'とつレンズ','器官':'きかん','刺激':'しげき',
+  '認識':'にんしき','振動':'しんどう','視覚':'しかく','聴覚':'ちょうかく','脳':'のう'};
+const YRE = new RegExp(Object.keys(YOMI).join('|'), 'g');
+const yomi = str => { const seen = new Set();
+  return str.replace(/(<[^>]*>)|([^<]+)/g, (m, tag, txt) => tag || txt.replace(YRE, w => {
+    if(seen.has(w)) return w; seen.add(w); return `${w}<span class="yomi">（${YOMI[w]}）</span>`; })); };
+
+let tab = 0, shown = 0, anim = 'idle', t0 = 0;
+
+// ---- 図の部品 ----
+const lab = (x,y,s,st) => {
+  const on = st==='on', hot = st==='hot';
+  return (on||hot ? `<circle cx="${x}" cy="${y-4.5}" r="9" fill="var(--hl)" stroke="${hot?'var(--hot)':'var(--line)'}" stroke-width="${hot?2:1}"/>` : '') +
+    `<text x="${x}" y="${y}" font-size="13" text-anchor="middle" font-weight="${on||hot?700:500}" fill="${hot?'var(--hot)':'var(--ink)'}">${s}</text>`;
+};
+const ln = (x1,y1,x2,y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--ink)" stroke-width=".9"/>`;
+const cubic = (P,u) => { const a=(1-u)**3,b=3*(1-u)**2*u,c=3*(1-u)*u*u,d=u**3;
+  return [a*P[0][0]+b*P[1][0]+c*P[2][0]+d*P[3][0], a*P[0][1]+b*P[1][1]+c*P[2][1]+d*P[3][1]]; };
+const cpath = P => `M${P[0]} C${P[1]} ${P[2]} ${P[3]}`;
+
+// 全体座標での神経の通り道（(4)用）
+const OPT = [[178,145],[182,110],[176,70],[166,40]];
+const AUD = [[357,124],[358,60],[270,30],[214,26]];
+
+// うずまき管のらせん（耳の局所座標）
+let SPIRAL = '';
+for(let i=0;i<=60;i++){ const th=i/60*Math.PI*5, r=15-13*i/60;
+  SPIRAL += (i?'L':'M') + (132+r*Math.cos(th)).toFixed(1)+' '+(106+r*Math.sin(th)).toFixed(1)+' '; }
+
+function letterState(L){
+  const f = FOCUS[anim];
+  if(f===L) return 'hot';
+  return Q[tab].hi.includes(L) ? 'on' : '';
+}
+
+function eye(t){
+  const f = FOCUS[anim], rays = ['light','lens','retina','nerve','brain'].includes(anim);
+  let g = '';
+  g += `<circle cx="95" cy="95" r="58" fill="var(--eyeFill)"/>`;
+  g += `<path d="M44.8 66 Q24 95 44.8 124" fill="var(--eyeFill)" stroke="var(--ink)" stroke-width="1.4"/>`;
+  g += `<path d="M44.8 66 A58 58 0 1 1 44.8 124" fill="none" stroke="var(--ink)" stroke-width="1.8"/>`;
+  // 網膜
+  const rp = rays ? clamp((t-1.2)/0.3) : 0;
+  const retHot = f==='c';
+  if(retHot || rp>0) g += `<path d="M108.7 43.8 A53 53 0 0 1 108.7 146.2" fill="none" stroke="${retHot?'var(--hot)':'var(--light)'}" stroke-width="9" opacity="${retHot?0.18+0.12*Math.sin(t*4):0.25*rp}"/>`;
+  g += `<path d="M108.7 43.8 A53 53 0 0 1 108.7 146.2" fill="none" stroke="${retHot?'var(--hot)':'var(--ret)'}" stroke-width="${retHot?4:3}"/>`;
+  if(anim==='retina'){ // 光を感じる細胞が光る
+    for(let i=-4;i<=4;i++){ const th=i*0.17, x=95+49*Math.cos(th), y=95+49*Math.sin(th);
+      const on = clamp((t-1.3-Math.abs(i)*0.08)/0.2) * (0.6+0.4*Math.sin(t*6-i));
+      g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="var(--light)" opacity="${on.toFixed(2)}"/>`; }
+  }
+  // 毛様体
+  g += `<path d="M54 76 L60 51 M54 114 L60 139" stroke="var(--sub)" stroke-width="1.2"/>`;
+  // 水晶体
+  const rx = anim==='lens' ? 7.5+2.5*(0.5+0.5*Math.sin(t*2.2)) : 8;
+  g += `<ellipse cx="54" cy="95" rx="${rx.toFixed(2)}" ry="20" fill="var(--lens)" stroke="${f==='a'?'var(--hot)':'var(--ink)'}" stroke-width="${f==='a'?2.4:1.2}"/>`;
+  // 虹彩（ひとみのすき間）
+  const gap = anim==='iris' ? 10+6*Math.sin(t*1.6) : 10;
+  const ic = f==='b' ? 'var(--hot)' : 'var(--iris)';
+  g += `<path d="M47 68 V${95-gap} M47 ${95+gap} V122" stroke="${ic}" stroke-width="4" stroke-linecap="round"/>`;
+  if(anim==='iris'){ // 正面から見たひとみ
+    const bright = gap < 10;
+    g += `<circle cx="150" cy="22" r="15" fill="var(--eyeFill)" stroke="var(--ink)" stroke-width="1.2"/>`;
+    g += `<circle cx="150" cy="22" r="11" fill="var(--iris)"/>`;
+    g += `<circle cx="150" cy="22" r="${(gap*0.55).toFixed(2)}" fill="#111"/>`;
+    g += `<text x="122" y="16" font-size="11" text-anchor="end" fill="var(--sub)">正面</text>`;
+    g += `<text x="122" y="30" font-size="11" font-weight="700" text-anchor="end" fill="${bright?'var(--light)':'var(--sub)'}">${bright?'明るい':'暗い'}</text>`;
+  }
+  // 視神経
+  g += `<path d="M150 84 C162 84 168 82 180 81 M150 106 C162 106 168 108 180 109" fill="none" stroke="var(--ink)" stroke-width="1.2"/>`;
+  g += `<path d="M152 90 H180 M152 95 H180 M152 100 H180" stroke="var(--sub)" stroke-width=".7"/>`;
+  // 光線
+  if(rays){
+    [78,95,112].forEach((y,i) => {
+      const p = reduce ? 1 : clamp((t-i*0.1)/1.2);
+      const y2 = 95+(y-95)*0.92;
+      g += `<path d="M0 ${y} L47 ${y} L54 ${y2} L148 95" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${(1-p).toFixed(3)}" fill="none" stroke="var(--light)" stroke-width="2"/>`;
+    });
+    if(rp>0) g += `<circle cx="148" cy="95" r="${(3.5+1.5*Math.sin(t*5)).toFixed(2)}" fill="var(--light)" opacity="${rp}"/>`;
+  }
+  // 視神経を進む信号（c のとき）
+  if(anim==='retina' && t>1.6){
+    for(let i=0;i<3;i++){ const u=((t-1.6)*0.9+i/3)%1;
+      g += `<circle cx="${150+30*u}" cy="95" r="3" fill="var(--nerve)" opacity="${(1-u).toFixed(2)}"/>`; }
+  }
+  // かっことラベル
+  g += `<path d="M33 70 H29 V120 H33" fill="none" stroke="var(--ink)" stroke-width="1"/>`;
+  g += ln(17,70,29,80) + lab(12,70,'b',letterState('b'));
+  g += ln(17,136,51,106) + lab(12,144,'a',letterState('a'));
+  g += ln(119,72,131,59) + lab(114,82,'c',letterState('c'));
+  return g;
+}
+
+function ear(t){
+  const f = FOCUS[anim], waves = ['sound','drum','bones','cochlea','nerve','brain'].includes(anim);
+  const vibD = waves && t>0.9 ? Math.sin(t*18)*(f==='d'?3:2) : 0;
+  const vibB = waves && t>1.1 && anim!=='drum' ? Math.sin(t*18-0.6)*1.3 : 0;
+  const flow = waves && t>1.4 && anim!=='drum' && anim!=='bones';
+  let g = '';
+  // 耳かく・外耳道
+  g += `<path d="M44 82 C40 40 30 18 22 20 C6 24 4 70 12 100 C18 122 28 128 30 142 C32 152 44 152 46 140 C47 128 44 116 44 106" fill="var(--skin)" stroke="var(--ink)" stroke-width="1.4"/>`;
+  g += `<path d="M30 40 C20 46 17 74 24 92" fill="none" stroke="var(--ink)" stroke-width="1"/>`;
+  g += `<path d="M44 82 L90 80 M44 106 L92 108" stroke="var(--ink)" stroke-width="1.4"/>`;
+  // 中耳・耳管
+  g += `<path d="M92 74 C98 64 112 66 116 76 L116 110 C110 118 98 116 94 112" fill="none" stroke="var(--sub)" stroke-width="1" stroke-dasharray="3 2"/>`;
+  g += `<path d="M100 114 L124 156 M108 112 L132 152" stroke="var(--sub)" stroke-width="1.1"/>`;
+  // 音の波
+  if(waves){
+    for(let i=0;i<4;i++){ const x = 30 + ((t*38 + i*15) % 58);
+      const op = clamp((88-x)/18) * clamp(t*2);
+      g += `<path d="M${x} 85 Q${x+7} 94 ${x} 103" fill="none" stroke="var(--sound)" stroke-width="2" opacity="${op.toFixed(2)}"/>`; }
+  }
+  // 鼓膜
+  g += `<path d="M90 76 Q${(94+vibD).toFixed(2)} 94 92 112" fill="none" stroke="${f==='d'?'var(--hot)':'var(--ink)'}" stroke-width="${f==='d'?3:2}"/>`;
+  // 耳小骨
+  const bc = f==='e' ? 'var(--hot)' : 'var(--bone)', o = vibB.toFixed(2);
+  g += `<g transform="translate(${o} 0)"><path d="M${(92+vibD*0.5).toFixed(2)} 93 L96 78 L101 74 L107 76 L108 86 L113 90" fill="none" stroke="${bc}" stroke-width="${f==='e'?4:3.5}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  g += `<rect x="112" y="85" width="3.5" height="10" rx="1" fill="${bc}"/></g>`;
+  // 三半規管・前庭
+  g += `<ellipse cx="120" cy="64" rx="8" ry="11" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;
+  g += `<ellipse cx="133" cy="58" rx="11" ry="7" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;
+  g += `<ellipse cx="137" cy="74" rx="7" ry="9" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;
+  g += `<ellipse cx="121" cy="88" rx="6" ry="8" fill="var(--eyeFill)" stroke="var(--ink)" stroke-width="1.2"/>`;
+  // うずまき管
+  if(f==='f') g += `<circle cx="132" cy="106" r="19" fill="var(--hot)" opacity="${(0.12+0.08*Math.sin(t*4)).toFixed(2)}"/>`;
+  g += `<path d="${SPIRAL}" fill="none" stroke="${f==='f'?'var(--hot)':'var(--ink)'}" stroke-width="${f==='f'?2.6:1.8}"/>`;
+  if(flow) g += `<path d="${SPIRAL}" fill="none" stroke="var(--sound)" stroke-width="2.4" stroke-dasharray="4 5" stroke-dashoffset="${(-t*22).toFixed(1)}"/>`;
+  // 聴神経
+  g += `<path d="M141 94 C150 84 160 76 172 70 M146 104 C156 92 164 84 175 78" fill="none" stroke="var(--ink)" stroke-width="1.2"/>`;
+  if(anim==='cochlea' && t>1.8){
+    for(let i=0;i<3;i++){ const u=((t-1.8)*0.9+i/3)%1;
+      g += `<circle cx="${(143+30*u).toFixed(1)}" cy="${(99-25*u).toFixed(1)}" r="3" fill="var(--nerve)" opacity="${(1-u).toFixed(2)}"/>`; }
+  }
+  // ラベル
+  g += ln(102,26,97,75) + ln(102,26,106,74) + lab(102,22,'e',letterState('e'));
+  g += ln(88,138,91,108) + lab(86,150,'d',letterState('d'));
+  g += ln(158,126,145,113) + lab(163,138,'f',letterState('f'));
+  return g;
+}
+
+function chip(cx,cy,txt,col){
+  const w = txt.length*12+12;
+  return `<rect x="${cx-w/2}" y="${cy-10}" width="${w}" height="20" rx="10" fill="var(--card)" stroke="${col}" stroke-width="1.6"/>`+
+         `<text x="${cx}" y="${cy+4.5}" font-size="12" font-weight="700" text-anchor="middle" fill="${col}">${txt}</text>`;
+}
+
+function brainPart(t){
+  if(!['idle4','nerve','brain'].includes(anim)) return '';
+  let g = '';
+  const on = anim!=='idle4';
+  [OPT,AUD].forEach(P => g += `<path d="${cpath(P)}" fill="none" stroke="${on?'var(--nerve)':'var(--sub)'}" stroke-width="${on?3:1.6}" stroke-dasharray="${on?'none':'4 3'}" stroke-linecap="round"/>`);
+  if(on && t>1.5){
+    [OPT,AUD].forEach(P => { for(let i=0;i<3;i++){ const u=((t-1.5)*0.55+i/3)%1, [x,y]=cubic(P,u);
+      g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="var(--nerve)" stroke="var(--card)" stroke-width="1"/>`; }});
+  }
+  if(anim==='brain'){
+    const glow = 0.25+0.2*Math.sin(t*4);
+    g += `<ellipse cx="180" cy="23" rx="42" ry="24" fill="var(--hot)" opacity="${glow.toFixed(2)}"/>`;
+    g += `<path d="M146 30 C140 12 162 2 180 6 C198 0 220 10 214 28 C214 40 196 44 180 40 C164 44 148 42 146 30Z" fill="var(--brain)" stroke="var(--ink)" stroke-width="1.4"/>`;
+    g += `<path d="M152 22 q6 -8 14 -7 M194 12 q10 3 10 13" fill="none" stroke="var(--ink)" stroke-width="1"/>`;
+    g += `<text x="180" y="27" font-size="14" font-weight="700" text-anchor="middle" fill="var(--ink)">脳</text>`;
+  } else {
+    g += `<rect x="158" y="8" width="44" height="28" rx="6" fill="var(--card)" stroke="var(--sub)" stroke-dasharray="4 3"/>`;
+    g += `<text x="180" y="27" font-size="13" font-weight="700" text-anchor="middle" fill="var(--sub)">②？</text>`;
+  }
+  const nt = on ? '感覚神経' : '①？', nc = on ? 'var(--nerve)' : 'var(--sub)';
+  g += chip(124,62,nt,nc) + chip(320,40,nt,nc);
+  return g;
+}
+
+function draw(now){
+  const t = reduce ? 2.6 : (now - t0)/1000;
+  let g = `<text x="4" y="62" font-size="12" fill="var(--sub)">図1</text><text x="190" y="62" font-size="12" fill="var(--sub)">図2</text>`;
+  g += `<g transform="translate(0 50)">${eye(t)}</g>`;
+  g += `<g transform="translate(184 50)">${ear(t)}</g>`;
+  g += brainPart(t);
+  svg.setAttribute('viewBox', ['idle4','nerve','brain'].includes(anim) ? '0 0 360 212' : '0 46 360 166');
+  svg.innerHTML = g;
+}
+function loop(now){ draw(now); if(!reduce) requestAnimationFrame(loop); }
+
+// ---- 問題パネル ----
+function start(a, cap){ anim = a; t0 = performance.now(); $('cap').innerHTML = `<span>${yomi(cap)}</span>`; if(reduce) draw(t0); }
+
+function renderPanel(fresh){
+  const x = Q[tab];
+  $('tabs').innerHTML = Q.map((s,i)=>`<button role="tab" aria-selected="${i===tab}" data-i="${i}">${s.t}</button>`).join('');
+  let h = `<p class="q">${x.t} ${yomi(x.q)}</p>`;
+  if(x.box) h += `<div class="box">${yomi(x.box)}</div>`;
+  x.steps.forEach((s,i) => {
+    const open = i < shown;
+    h += `<div class="row"><span class="k">${s.k}</span>` +
+      (open ? `<span class="v${fresh&&i===shown-1?' new':''}">${yomi(s.a)}</span><span class="m">${yomi(s.m)}</span>`
+            : `<span class="v wait">${i===shown?'「次へ」で答え':'？'}</span>`) + `</div>`;
+  });
+  $('ans').innerHTML = h;
+  if(x.box) x.steps.forEach((s,i) => { if(i<shown){ $('b'+i).innerHTML = yomi(s.a); $('b'+i).style.color = 'var(--hot)'; } });
+  $('next').textContent = shown < x.steps.length ? '次へ（答えを見る）' : tab < Q.length-1 ? `次の問題 ${Q[tab+1].t} へ ▶` : '最初から ↺';
+}
+function openTab(i){
+  tab = i; shown = 0;
+  start(Q[i].idle || 'idle', Q[i].cap);
+  renderPanel(false);
+}
+$('next').onclick = () => {
+  const x = Q[tab];
+  if(shown < x.steps.length){
+    const s = x.steps[shown++];
+    start(s.anim, s.cap); renderPanel(true);
+  } else openTab((tab+1) % Q.length);
+};
+$('replay').onclick = () => { t0 = performance.now(); if(reduce) draw(t0); };
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) openTab(+b.dataset.i); });
+
+openTab(0);
+requestAnimationFrame(loop);
+})();
+</script>
+<!-- autofit: 画面サイズに合わせて全体を拡大（スマホは今まで通り、タブレットは画面いっぱい） -->
+<script>
+(() => {
+  const root = document.documentElement;
+  const MIN_W = 600;   // これより狭い画面（スマホ）は拡大しない
+  const BASE_W = 360;  // 拡大後も、ページの横幅はこれ以上を保つ
+  const overflows = () => {
+    const y = scrollY;
+    scrollTo(0, 1e6);
+    const o = scrollY > 1;
+    scrollTo(0, y);
+    return o;
+  };
+  function fit(){
+    const W = innerWidth, H = innerHeight;
+    root.style.zoom = '';
+    if(W < MIN_W || !('zoom' in root.style)) return;
+    let lo = 1, hi = Math.max(1, W / BASE_W);
+    root.style.zoom = hi;
+    if(!overflows()) return;
+    for(let i = 0; i < 9; i++){
+      const m = (lo + hi) / 2;
+      root.style.zoom = m;
+      if(overflows()) hi = m; else lo = m;
+    }
+    root.style.zoom = Math.max(1, lo * 0.95);
+    scrollTo(0, 0);
+  }
+  let raf = 0;
+  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTimeout(fit, 0)); };
+  addEventListener('resize', later);
+  addEventListener('orientationchange', later);
+  fit();
+  document.fonts && document.fonts.ready.then(later);
+  setTimeout(later, 400);
+})();
+</script>
+</body></html>
+
+</body></html>

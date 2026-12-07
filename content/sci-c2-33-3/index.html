@@ -1,0 +1,587 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!-- stepper: 説明文が切り替わる所でアニメを止め「次へ」で進める＋止める／戻る／最初にもどる -->
+<script>
+(() => {
+  const RN = performance.now.bind(performance), rRAF = window.requestAnimationFrame.bind(window);
+  const rST = window.setTimeout.bind(window), rCT = window.clearTimeout.bind(window);
+  let off = 0, warp = 0, pausedAt = null, seq = 1e7, fast = false;
+  const vnow = () => (pausedAt === null ? RN() : pausedAt) - off + warp;
+  performance.now = vnow;
+  // 早送り中（「戻る」で途中まで再現するとき）は、描画の1コマを待たずに次々と進める（1コマ＝50ms）
+  const rCAF = window.cancelAnimationFrame.bind(window), fq = new Map(), mc = new MessageChannel();
+  let fqOn = false;
+  const flush = () => {
+    fqOn = false;
+    const list = [...fq.values()]; fq.clear();
+    if(fast && pausedAt === null){ warp += 50; const t = vnow(); list.forEach(cb => cb(t)); }
+    else list.forEach(cb => rRAF(() => cb(vnow())));
+  };
+  mc.port1.onmessage = flush;
+  window.requestAnimationFrame = cb => {
+    if(fast){ const id = ++seq; fq.set(id, cb); if(!fqOn){ fqOn = true; mc.port2.postMessage(0); } return id; }
+    return rRAF(() => cb(vnow()));
+  };
+  window.cancelAnimationFrame = id => { if(fq.has(id)) fq.delete(id); else rCAF(id); };
+  const timers = new Map();
+  window.setTimeout = (fn, ms, ...a) => {
+    const id = ++seq, t = {h:null, due: vnow() + (+ms || 0)};
+    t.arm = () => {
+      if(pausedAt !== null){ t.h = null; return; }
+      t.h = rST(() => {
+        t.h = null;
+        if(pausedAt !== null) return t.arm();
+        if(vnow() < t.due - 1){
+          if(!fast) return t.arm();
+          let min = Infinity; timers.forEach(o => { if(o.due < min) min = o.due; });
+          if(t.due > min + 0.5) return t.arm();
+          warp += t.due - vnow();
+        }
+        timers.delete(id);
+        typeof fn === 'function' ? fn(...a) : (0, eval)(fn);
+      }, fast ? 0 : Math.max(0, t.due - vnow()));
+    };
+    timers.set(id, t); t.arm(); return id;
+  };
+  window.clearTimeout = id => { const t = timers.get(id); if(t){ if(t.h) rCT(t.h); timers.delete(id); } else rCT(id); };
+  const rearm = () => timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } t.arm(); });
+  const anims = () => document.getAnimations ? document.getAnimations() : [];
+  const why = new Set();
+  function hold(k){ why.add(k); if(pausedAt !== null) return; pausedAt = RN();
+    timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } }); anims().forEach(a => { try{ a.pause(); }catch(e){} }); }
+  function release(k){ why.delete(k); if(why.size || pausedAt === null) return;
+    off += RN() - pausedAt; pausedAt = null; timers.forEach(t => t.arm());
+    anims().forEach(a => { try{ if(a.playState === 'paused') a.play(); }catch(e){} }); }
+  addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const capEl = $('capT') || $('cap') || document.querySelector('.cap');
+    const playBtn = $('play') || $('replay');
+    let next = $('next'), ownNext = false;
+    if(!capEl || !playBtn) return;
+    const st = document.createElement('style');
+    st.textContent = '#play,#replay,#bk,#pz,#gnext{flex:none;padding-left:10px!important;padding-right:10px!important;white-space:nowrap}#bk:disabled{opacity:.4}#gnext[hidden]{display:none!important}.gated{animation:gp 1.2s ease-in-out infinite}@keyframes gp{50%{opacity:.75}}@media (prefers-reduced-motion:reduce){.gated{animation:none}}@media (max-width:480px){#play,#replay,#bk,#pz{padding-left:7px!important;padding-right:7px!important;font-size:13px!important}#next,#gnext{font-size:13px!important;padding-left:6px!important;padding-right:6px!important;letter-spacing:0!important}}';
+    document.head.appendChild(st);
+    playBtn.textContent = '最初にもどる';
+    const bk = document.createElement('button'); bk.id = 'bk'; bk.type = 'button'; bk.textContent = '戻る'; playBtn.after(bk);
+    const pz = document.createElement('button'); pz.id = 'pz'; pz.type = 'button'; bk.after(pz);
+    if(!next){ next = document.createElement('button'); next.id = 'gnext'; next.type = 'button'; next.className = 'primary'; next.hidden = true; next.textContent = '次へ ▶'; pz.after(next); ownNext = true; }
+    let userPause = false;
+    const showPz = () => { pz.textContent = userPause ? '▶ 再開' : '⏸ 止める'; pz.setAttribute('aria-pressed', userPause); };
+    showPz();
+    const unpause = () => { if(userPause){ userPause = false; release('user'); showPz(); } };
+    pz.addEventListener('click', () => { userPause = !userPause; userPause ? hold('user') : release('user'); showPz(); });
+
+    // この問題を開いてからの「進んだ操作」の記録（'gate'＝説明のつづき、それ以外＝押したボタン）
+    let log = [];
+    const updBk = () => { bk.disabled = !log.length; };
+    const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+    const curTab = () => tabs().findIndex(b => b.getAttribute('aria-selected') === 'true');
+    const locOf = el => {
+      const sel = el.id ? '#' + el.id : el.dataset && el.dataset.s != null ? `[data-s="${el.dataset.s}"]`
+        : el.classList.contains('node') ? '.node' : el.tagName.toLowerCase();
+      return {sel, i: [...document.querySelectorAll(sel)].indexOf(el)};
+    };
+    const hit = el => el && el.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window}));
+
+    let shownHTML = capEl.innerHTML, shownTxt = capEl.textContent.trim(), pend = null, savedLabel = '', userAct = false;
+    const GL = '次へ ▶（つづき）';
+    const obs = new MutationObserver(() => {
+      const txt = capEl.textContent.trim();
+      if(txt === shownTxt) return;
+      if(userAct || !shownTxt || !txt || txt.startsWith(shownTxt)){ shownHTML = capEl.innerHTML; shownTxt = txt; return; }
+      pend = {html:capEl.innerHTML, txt};
+      capEl.innerHTML = shownHTML; obs.takeRecords();
+      hold('gate');
+      if(ownNext) next.hidden = false;
+      else if(next.textContent !== GL){ savedLabel = next.textContent; next.textContent = GL; }
+      next.classList.add('gated');
+      if(rq) pump();
+    });
+    obs.observe(capEl, {childList:true, subtree:true, characterData:true});
+    function endGate(show){
+      if(!pend) return;
+      if(show){ capEl.innerHTML = pend.html; shownHTML = pend.html; shownTxt = pend.txt; obs.takeRecords(); log.push('gate'); updBk(); }
+      pend = null; next.classList.remove('gated');
+      if(ownNext) next.hidden = true; else if(next.textContent === GL) next.textContent = savedLabel;
+      release('gate');
+    }
+    const ctl = e => e.target.closest && e.target.closest('button,input,select,[role="button"],[role="tab"],.node');
+    document.addEventListener('click', e => {
+      const c = ctl(e); if(!c || c === pz || c === bk) return;
+      if(c === next && pend){ e.preventDefault(); e.stopImmediatePropagation(); unpause(); endGate(true); return; }
+      if(c === playBtn){
+        // 「最初にもどる」＝いま開いている問題を最初から（問題を開いた直後の状態へ）
+        const t = tabs()[curTab()];
+        if(t){ e.preventDefault(); e.stopImmediatePropagation(); hit(t); return; }
+      }
+      endGate(false); unpause();
+      userAct = true; rST(() => { userAct = false; }, 0);
+      if(c.getAttribute('role') === 'tab'){ log = []; updBk(); return; }
+      if(c.matches('input,select')) return;
+      const before = curTab();
+      log.push(locOf(c)); updBk();
+      rST(() => { if(curTab() !== before){ log = []; updBk(); } }, 0);
+    }, true);
+    ['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => {
+      if(e.target === pz || e.target === bk) return;
+      if(t === 'input'){ endGate(false); unpause(); }
+      userAct = true; rST(() => { userAct = false; }, 0);
+    }, true));
+
+    // 「戻る」＝この問題を最初からやり直し、1つ前の所まで早送りで再現する
+    let rq = null, guard = 0;
+    function finish(){
+      rq = null; rCT(guard);
+      if(fast){ fast = false; rearm(); }
+    }
+    function pump(){
+      while(rq && rq.length){
+        const a = rq[0];
+        if(a === 'gate'){ if(!pend) return; rq.shift(); endGate(true); continue; }
+        rq.shift();
+        const el = document.querySelectorAll(a.sel)[a.i];
+        if(!el){ finish(); return; }
+        hit(el);
+      }
+      finish();
+    }
+    bk.addEventListener('click', () => {
+      if(!log.length || rq) return;
+      const want = log.slice(0, -1), t = tabs()[curTab()];
+      unpause();
+      if(!t) return;
+      hit(t);                       // 問題の最初へ（ここで記録は空になる）
+      if(!want.length){ updBk(); return; }
+      rq = want; fast = true; rearm();
+      guard = rST(finish, 8000);    // 念のため：再現できなければ早送りをやめる
+      pump();
+    });
+    updBk();
+  });
+})();
+</script>
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>中2 p33 問3 気象要素〔天気〕</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* 1画面完結：問題 → 図とアニメ → (1)〜(3)⑦タブ → 下の固定バーで「次へ」 */
+:root{
+  --bg:#eef3f6; --card:#ffffff; --ink:#17232d; --sub:#5a6b78; --line:#cdd8e0;
+  --btn:#17232d; --btnInk:#ffffff; --soft:#e3ebf0; --hl:#fff1c9;
+  --glass:#f4f9fc; --stand:#b9c4cc; --lead:#2b2f33; --sky:#e6f2fb; --mt:#9fb79a; --mtE:#6f8a6a;
+  --bag:#e0782a; --cup:#c2453b; --air:#1d6fc0; --tree:#3f8a4a; --trunk:#8a5a34; --sea:#bfe0f4;
+  --grav:#d2453b; --press:#8a4fc4; --area:#e08a1e; --ok:#2f8a5a; --blue:#1d6fc0;
+  --f:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --glass:#1f2c35; --stand:#4b5964; --lead:#0b0f12; --sky:#14273a; --mt:#3f5a3c; --mtE:#7f9c78;
+  --bag:#f2954a; --cup:#ff6b5f; --air:#5fb0ff; --tree:#4fa85c; --trunk:#a87a50; --sea:#1b3d57;
+  --grav:#ff6b5f; --press:#c08cff; --area:#f2a54a; --ok:#4fcf8c; --blue:#5fb0ff; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --glass:#1f2c35; --stand:#4b5964; --lead:#0b0f12; --sky:#14273a; --mt:#3f5a3c; --mtE:#7f9c78;
+  --bag:#f2954a; --cup:#ff6b5f; --air:#5fb0ff; --tree:#4fa85c; --trunk:#a87a50; --sea:#1b3d57;
+  --grav:#ff6b5f; --press:#c08cff; --area:#f2a54a; --ok:#4fcf8c; --blue:#5fb0ff; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);margin:0}
+body{color:var(--ink);font-family:var(--f);font-size:14px;line-height:1.5;
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+button{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;padding:5px 10px;font-weight:500}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:700}
+.prob{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14.5px;line-height:1.55}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cap{background:var(--hl);padding:5px 10px;font-size:13px;font-weight:700;height:48px;overflow:hidden;display:flex;align-items:center;line-height:1.4}
+.rb{font-size:11px;font-weight:500;color:var(--sub)}
+svg{display:block;width:100%;height:auto}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tabs button{padding:4px 0;font-size:13.5px}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+.tabs button.done:not([aria-selected="true"])::after{content:"✓";font-size:10px;color:var(--ok);margin-left:1px}
+.ans{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:5px}
+.q{margin:0;font-size:14.5px;line-height:1.6}
+.q .no{font-weight:700;margin-right:4px}
+.q .blank{background:var(--hl);border-radius:4px;padding:0 2px;font-weight:700;color:var(--grav)}
+.q u{text-decoration:none;border-bottom:1.5px solid var(--ok);font-weight:700}
+.reveal{display:flex;flex-direction:column;gap:2px}
+.reveal.wait{color:var(--sub);font-size:13px}
+.a{font-weight:700;font-size:15.5px}
+.a::before{content:"答え";font-size:11px;color:#fff;background:var(--grav);border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:2px;font-weight:700}
+.why{color:var(--sub);font-size:13px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.bar div{max-width:520px;margin:0 auto;display:flex;gap:8px}
+.bar button{padding:9px 0;font-size:14.5px}
+#play{flex:1}
+#next{flex:2}
+</style>
+</head><body>
+<div class="wrap">
+  <div class="prob">気温や気圧など、ある場所の大気の状態を表すものを気象要素<span class="rb">（きしょうようそ）</span>という。気象要素について、次の問いに答えよ。</div>
+
+  <div class="stage">
+    <div class="cap" id="cap" aria-live="polite"></div>
+    <svg id="svg" viewBox="0 0 360 210" role="img" aria-label="気象要素の図"></svg>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ans">
+    <p class="q" id="q"></p>
+    <div id="rv"></div>
+  </div>
+</div>
+<div class="bar"><div>
+  <button id="play">▶ もう一度</button>
+  <button id="next" class="primary"></button>
+</div></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const svg = $('svg');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const R = t => `<span class="rb">（${t}）</span>`;
+const T = (x, y, s, o = '') => `<text x="${x}" y="${y}" ${o}>${s}</text>`;
+const sz = (n, c = 'var(--ink)', b = '') => `font-size="${n}" fill="${c}" ${b ? 'font-weight="700"' : ''}`;
+const mid = ' text-anchor="middle"';
+const halo = 'stroke="var(--card)" stroke-width="3" paint-order="stroke"';
+function arrow(x1, y1, x2, y2, col, w = 2.4){
+  const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+  if(L < 2) return '';
+  const hl = Math.min(7, L * .6);
+  const p1 = [x2 - hl * Math.cos(a - .45), y2 - hl * Math.sin(a - .45)];
+  const p2 = [x2 - hl * Math.cos(a + .45), y2 - hl * Math.sin(a + .45)];
+  const ex = x2 - hl * .7 * Math.cos(a), ey = y2 - hl * .7 * Math.sin(a);
+  return `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>` +
+         `<polygon points="${x2},${y2} ${p1} ${p2}" fill="${col}"/>`;
+}
+function rng(seed){ return () => (seed = seed * 16807 % 2147483647) / 2147483647; }
+function pts(n, seed, x0, x1, y0, y1){
+  const r = rng(seed), a = [];
+  for(let i = 0; i < n; i++) a.push([x0 + (x1 - x0) * r(), y0 + (y1 - y0) * r(), r()]);
+  return a;
+}
+let now = 0;
+const J = (i, a = 1.2) => reduce ? [0, 0] : [a * Math.sin(now * 2.3 + i * 1.7), a * Math.cos(now * 2.9 + i * 2.3)];
+
+let S = {};
+function base(mode, o = {}){
+  S = Object.assign({mode, r:0, drop:0, f:0, dir:0, wind:0, sym:0, p:960, sea:1}, o);
+}
+
+// 天気図記号：中心(cx,cy)、ang＝風がふいてくる方位（北0°、時計回り）、n＝矢羽根の数
+function symbol(cx, cy, ang, n, k = 1){
+  const a = (ang - 90) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a);
+  const r = 11 * k, L = 58 * k;
+  let g = `<line x1="${cx + ux * r}" y1="${cy + uy * r}" x2="${cx + ux * (r + L)}" y2="${cy + uy * (r + L)}" stroke="var(--ink)" stroke-width="${2 * k}"/>`;
+  // 矢羽根：棒の先から、時計回り側へななめに
+  const b = a + Math.PI * .62, fx = Math.cos(b), fy = Math.sin(b);
+  for(let i = 0; i < n; i++){
+    const s = r + L - i * 7 * k, x = cx + ux * s, y = cy + uy * s;
+    g += `<line x1="${x}" y1="${y}" x2="${x + fx * 14 * k}" y2="${y + fy * 14 * k}" stroke="var(--ink)" stroke-width="${2 * k}"/>`;
+  }
+  g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--card)" stroke="var(--ink)" stroke-width="${2 * k}"/>`;
+  return g;
+}
+// 風のすじ（ang の方位からふいてくる）
+function streaks(x0, y0, x1, y1, ang, sp, n, seed, op = 1){
+  const r = rng(seed), a = (ang + 90) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a);
+  const W = x1 - x0, H = y1 - y0, D = Math.hypot(W, H);
+  let g = '';
+  for(let i = 0; i < n; i++){
+    const ox = r(), oy = r(), ph = r();
+    const t = ((now * sp * .25 + ph) % 1);
+    const cx = x0 + W / 2 + (ox - .5) * D * (-uy) + (t - .5) * D * ux;
+    const cy = y0 + H / 2 + (ox - .5) * D * ux + (t - .5) * D * uy;
+    if(cx < x0 || cx > x1 || cy < y0 || cy > y1) continue;
+    g += `<line x1="${cx - ux * 12}" y1="${cy - uy * 12}" x2="${cx + ux * 12}" y2="${cy + uy * 12}" stroke="var(--air)" stroke-width="1.6" stroke-linecap="round" opacity="${.5 * op}"/>`;
+  }
+  return g;
+}
+
+// ---------- (1) 空気と水蒸気 ----------
+function drawHumid(){
+  let g = `<rect x="18" y="22" width="168" height="170" rx="8" fill="var(--sky)" stroke="var(--sub)" stroke-width="1.4"/>`;
+  g += T(102, 16, '空気 1 m³', sz(12, 'var(--ink)', 1) + mid);
+  const n = Math.round(40 * S.r);
+  for(let i = 0; i < 40; i++){
+    const c = i % 8, row = 4 - Math.floor(i / 8), x = 38 + c * 18.5, y = 58 + row * 28;
+    const [dx, dy] = i < n ? J(i, 1.6) : [0, 0];
+    g += i < n ? `<circle cx="${x + dx}" cy="${y + dy}" r="6" fill="var(--air)" opacity=".85"/>`
+               : `<circle cx="${x}" cy="${y}" r="6" fill="none" stroke="var(--sub)" stroke-width="1" stroke-dasharray="2 2"/>`;
+  }
+  if(S.drop){
+    for(let i = 0; i < 7; i++) g += `<path d="M${36 + i * 22} ${184 - 10 * S.drop} q -5 7 0 10 q 5 -3 0 -10 z" fill="var(--air)" opacity="${S.drop}"/>`;
+  }
+  g += `<circle cx="206" cy="34" r="6" fill="var(--air)"/>` + T(216, 38, '空気中の水蒸気', sz(11, 'var(--ink)'));
+  g += `<circle cx="206" cy="54" r="6" fill="none" stroke="var(--sub)" stroke-dasharray="2 2"/>` + T(216, 58, 'まだ入れるあき', sz(11, 'var(--ink)'));
+  g += T(200, 86, 'ふくまれている水蒸気', sz(11, 'var(--air)', 1));
+  g += `<line x1="200" y1="92" x2="322" y2="92" stroke="var(--ink)" stroke-width="1.2"/>`;
+  g += T(200, 106, 'ふくむことができる最大', sz(11, 'var(--sub)', 1)) + T(354, 96, '×100', sz(12, 'var(--ink)', 1) + ' text-anchor="end"');
+  g += T(200, 134, `${n} ÷ 40 × 100 ＝`, sz(13, 'var(--ink)', 1));
+  g += T(276, 172, `${Math.round(S.r * 100)} %`, sz(30, 'var(--air)', 1) + mid + ' style="font-variant-numeric:tabular-nums"');
+  if(S.drop) g += T(276, 196, 'もう入らない → 水てきに', `opacity="${S.drop}" ` + sz(11, 'var(--grav)', 1) + mid);
+  return g;
+}
+
+// ---------- (2) 風の強さ ----------
+function drawWind(){
+  const f = S.f, n = Math.round(f);
+  let g = `<rect x="0" y="0" width="200" height="210" fill="var(--sky)"/><rect x="0" y="186" width="200" height="24" fill="var(--mt)"/>`;
+  if(f > .2) g += streaks(0, 0, 200, 186, 270, 1 + f * .9, 6 + n * 3, 5);
+  // 木：風が強いほど右へしなる
+  const bend = f * 3, tx = 50, ty = 186;
+  g += `<path d="M${tx - 5} ${ty} Q${tx - 3} ${ty - 50} ${tx + bend * 2} ${ty - 92} L${tx + bend * 2 + 6} ${ty - 92} Q${tx + 5} ${ty - 50} ${tx + 5} ${ty} Z" fill="var(--trunk)"/>`;
+  const sw = reduce ? 0 : Math.sin(now * (2 + f)) * f * .6;
+  [[0, -116, 34], [-22, -96, 26], [24, -94, 26]].forEach(([dx, dy, r]) => {
+    const x = tx + dx + bend * 1.6 + sw, y = ty + dy;
+    g += `<ellipse cx="${x}" cy="${y}" rx="${r + f * 1.5}" ry="${r * (1 - f * .025)}" fill="var(--tree)" opacity=".92"/>`;
+  });
+  // 旗
+  const fl = 6 + f * 5;
+  g += `<line x1="166" y1="186" x2="166" y2="96" stroke="var(--sub)" stroke-width="2"/>`;
+  g += `<path d="M166 98 L${166 + fl} ${104 - f + sw * 2} L166 ${110 + 6 - Math.min(6, f)} Z" fill="var(--grav)"/>`;
+  // 天気図記号と段階
+  g += `<rect x="206" y="6" width="150" height="198" rx="8" fill="var(--card)" stroke="var(--line)"/>`;
+  g += T(281, 22, '天気図記号', sz(11, 'var(--sub)') + mid);
+  g += symbol(312, 96, 270, n, 1);
+  g += T(281, 150, `強さ ${n}`, sz(14, 'var(--ink)', 1) + mid);
+  for(let i = 0; i <= 12; i++){
+    const x = 213 + i * 10.6;
+    g += `<rect x="${x}" y="160" width="9" height="14" rx="2" fill="${i <= n ? 'var(--area)' : 'var(--soft)'}"/>`;
+  }
+  g += T(213, 190, '0', sz(11, 'var(--sub)')) + T(349, 190, '12', sz(11, 'var(--sub)') + ' text-anchor="end"') + T(281, 190, '13段階', sz(11, 'var(--sub)') + mid);
+  return g;
+}
+
+// ---------- (3) 16方位 ----------
+const DIR = ['北','北北東','北東','東北東','東','東南東','南東','南南東','南','南南西','南西','西南西','西','西北西','北西','北北西'];
+function drawDir(){
+  const cx = 112, cy = 106, R = 78;
+  let g = `<circle cx="${cx}" cy="${cy}" r="${R - 8}" fill="var(--sky)" stroke="var(--line)"/>`;
+  if(S.wind) g += `<g opacity="${S.wind}"><clipPath id="cc"><circle cx="${cx}" cy="${cy}" r="${R - 9}"/></clipPath><g clip-path="url(#cc)">` + streaks(cx - R, cy - R, cx + R, cy + R, S.dir, 2, 22, 9) + '</g></g>';
+  const cur = Math.round(((S.dir % 360) + 360) % 360 / 22.5) % 16;
+  DIR.forEach((d, i) => {
+    const a = (i * 22.5 - 90) * Math.PI / 180, x = cx + Math.cos(a) * (R + 10), y = cy + Math.sin(a) * (R + 10) + 4;
+    const on = S.wind > .5 && i === cur;
+    g += `<line x1="${cx + Math.cos(a) * (R - 8)}" y1="${cy + Math.sin(a) * (R - 8)}" x2="${cx + Math.cos(a) * (R - (i % 2 ? 2 : -2))}" y2="${cy + Math.sin(a) * (R - (i % 2 ? 2 : -2))}" stroke="var(--sub)"/>`;
+    g += T(x, y, d, sz(i % 4 === 0 ? 12 : 11, on ? 'var(--grav)' : i % 2 ? 'var(--sub)' : 'var(--ink)', i % 4 === 0 || on) + mid + ' ' + halo);
+  });
+  if(S.sym) g += `<g opacity="${S.sym}">` + symbol(cx, cy, S.dir, 3, .9) + '</g>';
+  // 右の説明
+  g += `<rect x="216" y="20" width="140" height="170" rx="8" fill="var(--card)" stroke="var(--line)"/>`;
+  g += T(286, 42, 'いまの風', sz(11, 'var(--sub)') + mid);
+  g += T(286, 72, `${DIR[cur]}から`, sz(18, 'var(--grav)', 1) + mid);
+  g += T(286, 90, 'ふいてくる', sz(11.5, 'var(--ink)') + mid);
+  if(S.sym){
+    g += `<g opacity="${S.sym}">` + T(226, 122, '記号の棒は、風が', sz(11, 'var(--ink)')) + T(226, 138, 'ふいてくる方へのばす', sz(11, 'var(--ink)'));
+    g += T(226, 164, '矢羽根の数＝(2)の', sz(11, 'var(--sub)')) + T(226, 180, '強さ（ここでは 3）', sz(11, 'var(--sub)')) + '</g>';
+  }
+  return g;
+}
+
+// ---------- (4) 気圧計 ----------
+const AP = pts(110, 31, 6, 150, 8, 168);
+function drawBaro(){
+  let g = `<rect x="0" y="0" width="156" height="210" fill="var(--sky)"/>`;
+  AP.forEach((p, i) => { if(p[2] < Math.exp(-(168 - p[1]) / 75)){ const [dx, dy] = J(i); g += `<circle cx="${p[0] + dx}" cy="${p[1] + dy}" r="1.8" fill="var(--air)" opacity=".65"/>`; } });
+  g += `<path d="M0 172 Q20 168 40 172 T80 172 T120 172 T156 172 V210 H0 Z" fill="var(--sea)" stroke="var(--waterEdge, #4a9bd0)" stroke-width="1.2"/>`;
+  g += T(8, 200, '海面（高度 0 m）', sz(11, 'var(--ink)', 1));
+  g += `<rect x="96" y="150" width="30" height="22" rx="3" fill="var(--stand)" stroke="var(--ink)"/>`;
+  g += T(111, 144, '気圧計', sz(11, 'var(--ink)', 1) + mid + ' ' + halo);
+  // 目もり盤
+  const cx = 262, cy = 112, r = 82, a0 = 150, span = 240, v0 = 960, v1 = 1060;
+  const ang = v => (a0 + (v - v0) / (v1 - v0) * span) * Math.PI / 180;
+  g += `<circle cx="${cx}" cy="${cy}" r="${r + 6}" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>`;
+  for(let v = v0; v <= v1; v += 5){
+    const a = ang(v), big = v % 20 === 0, ri = big ? r - 12 : r - 6;
+    g += `<line x1="${cx + Math.cos(a) * ri}" y1="${cy + Math.sin(a) * ri}" x2="${cx + Math.cos(a) * r}" y2="${cy + Math.sin(a) * r}" stroke="var(--ink)" stroke-width="${big ? 1.6 : .8}"/>`;
+    if(big) g += T(cx + Math.cos(a) * (r - 26), cy + Math.sin(a) * (r - 26) + 4, v, sz(11, 'var(--ink)', 1) + mid);
+  }
+  g += T(cx, cy + 34, 'hPa', sz(12, 'var(--sub)', 1) + mid);
+  const a = ang(S.p);
+  g += `<line x1="${cx - Math.cos(a) * 14}" y1="${cy - Math.sin(a) * 14}" x2="${cx + Math.cos(a) * (r - 8)}" y2="${cy + Math.sin(a) * (r - 8)}" stroke="var(--grav)" stroke-width="2.6" stroke-linecap="round"/>`;
+  g += `<circle cx="${cx}" cy="${cy}" r="5" fill="var(--grav)"/>`;
+  return g;
+}
+
+function draw(){
+  now = performance.now() / 1000;
+  svg.innerHTML = ({humid:drawHumid, wind:drawWind, dir:drawDir, baro:drawBaro})[S.mode]();
+}
+(function loop(){ if(S.mode) draw(); requestAnimationFrame(loop); })();
+
+// ---------- アニメの部品 ----------
+const cap = t => { $('cap').innerHTML = `<span>${t}</span>`; };
+const wait = (ms, tk) => new Promise((res, rej) => setTimeout(() => tk === token ? res() : rej(0), reduce ? 0 : ms));
+function tw(to, ms, tk){
+  const from = {}; for(const k in to) from[k] = S[k];
+  return new Promise((res, rej) => {
+    if(reduce){ Object.assign(S, to); return res(); }
+    const t0 = performance.now();
+    const step = t => {
+      if(tk !== token) return rej(0);
+      const p = Math.min(1, (t - t0) / ms), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      for(const k in to) S[k] = from[k] + (to[k] - from[k]) * e;
+      if(p < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+const Bl = s => `<span style="color:var(--blue)">${s}</span>`;
+const Rd = s => `<span style="color:var(--grav)">${s}</span>`;
+
+// ---------- 問題 ----------
+let tab = 0, token = 0;
+const shown = new Set();
+const Q = [
+  { t:'(1)', q:'空気のしめりけの度合いを % で表したものを何というか。',
+    a:`湿度${R('しつど')}`, w:'空気にふくまれている水蒸気の量が、その気温でふくむことのできる最大の量の何 % かを表す。100 % になると、それ以上は水てきになる。',
+    async run(tk){
+      base('humid');
+      cap('空気がふくむことのできる水蒸気の量には、限りがある（点線の40個分）');
+      await wait(2000, tk);
+      cap(`${Bl('水蒸気')}が入ってくると……`);
+      await tw({r:.6}, 2400, tk);
+      cap('40個分のうち24個 → 60 %。空気がどのくらいしめっているかを表す');
+      await wait(2800, tk);
+      await tw({r:1}, 1400, tk);
+      await tw({drop:1}, 600, tk);
+      cap('100 % でいっぱい。これ以上は水てきになる。この % を何という？');
+    }},
+  { t:'(2)', q:'風の強さを 0〜12 の 13 段階で表したものを何というか。',
+    a:`風力${R('ふうりょく')}`, w:'0 は「けむりがまっすぐ上る」、12 は台風なみの風。天気図記号では矢羽根の数で表す。',
+    async run(tk){
+      base('wind');
+      cap('風がないとき、木も旗も動かない。強さは 0');
+      await wait(1800, tk);
+      cap('風がだんだん強くなると……');
+      await tw({f:6}, 4200, tk);
+      cap(`木がしなり、旗がはためく。強さ 6 → 記号の${Rd('矢羽根')}も 6 本`);
+      await wait(2600, tk);
+      cap('風の強さを 0〜12 の 13 段階で表したものを何という？');
+    }},
+  { t:'(3)', q:'風のふいてくる方向を 16 方位で表したものを何というか。',
+    a:`風向${R('ふうこう')}`, w:'風が「ふいてくる」方向で表す。北東からふいて南西へ向かう風は「北東」。天気図記号では棒の向きで表す。',
+    async run(tk){
+      base('dir', {dir:0});
+      cap('方位を 16 に分けたのが 16 方位。北と東の間は北東、北と北東の間は北北東');
+      await wait(2600, tk);
+      await tw({wind:1}, 600, tk);
+      cap('北から風がふいてくる……');
+      await wait(1600, tk);
+      await tw({dir:45}, 1600, tk);
+      cap(`風が${Rd('北東')}からふいてくるとき、南西へ向かってふく`);
+      await wait(2000, tk);
+      await tw({sym:1}, 700, tk);
+      cap('天気図記号の棒は、風がふいてくる方位へのばす');
+      await wait(2400, tk);
+      cap('風がふいてくる方向を 16 方位で表したものを何という？');
+    }},
+  { t:'(4)', q:'1 気圧（高度 0 m における気圧の大きさ）は約何 hPa か。',
+    a:'約 1013 hPa', w:'1013 hPa ＝ 101300 Pa。1 cm² あたり約 1 kg の物がのっているのと同じくらいの強さで、上下左右からおされている。',
+    async run(tk){
+      base('baro', {p:960});
+      cap('海面（高度 0 m）の上には、空気の層が全部のっている');
+      await wait(2200, tk);
+      cap('そこで気圧計の針を読むと……');
+      await tw({p:1013.25}, 2400, tk);
+      cap('針がさしている目もりは？ 1000 と 1020 の間を読もう');
+    }},
+];
+
+// ---------- 画面 ----------
+function play(){
+  token++;
+  Q[tab].run(token).catch(() => {});
+}
+function render(){
+  $('tabs').innerHTML = Q.map((x, i) =>
+    `<button role="tab" aria-selected="${i === tab}" class="${shown.has(i) ? 'done' : ''}" data-i="${i}">${x.t}</button>`).join('');
+  const x = Q[tab];
+  $('q').innerHTML = `<span class="no">${x.t}</span>${x.q}`;
+  if(shown.has(tab)){
+    $('rv').className = 'reveal';
+    $('rv').innerHTML = `<span class="a">${x.a}</span><span class="why">${x.w}</span>`;
+    $('next').textContent = tab < Q.length - 1 ? `次の問題 ${Q[tab + 1].t} へ ▶` : '(1) にもどる';
+  } else {
+    $('rv').className = 'reveal wait';
+    $('rv').textContent = 'アニメを見て考えよう。「次へ」で答えが出ます。';
+    $('next').textContent = '次へ（答えを見る）';
+  }
+}
+$('next').onclick = () => {
+  if(!shown.has(tab)){ shown.add(tab); render(); }
+  else go((tab + 1) % Q.length);
+};
+// 問題を開くたびに答えをかくす（「次へ」を押すまで出ない）
+function go(i){
+  tab = i; shown.delete(i);
+  render(); play();
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) go(+b.dataset.i); });
+$('play').onclick = play;
+
+// 解答欄の高さを「いちばん長い答え」に合わせて固定する
+function fixAnsHeight(){
+  const box = document.querySelector('.ans'), keep = new Set(shown), t0 = tab;
+  box.style.minHeight = '';
+  let h = 0;
+  Q.forEach((_, i) => { tab = i; shown.add(i); render(); h = Math.max(h, box.offsetHeight); });
+  shown.clear(); keep.forEach(i => shown.add(i)); tab = t0; render();
+  box.style.minHeight = h + 'px';
+}
+addEventListener('resize', fixAnsHeight);
+document.fonts && document.fonts.ready.then(fixAnsHeight);
+
+render(); fixAnsHeight();
+base('humid');
+cap('(1)〜(4)を選ぶと、その問題の場面が動きます');
+setTimeout(play, 900);
+})();
+</script>
+<!-- autofit: 画面サイズに合わせて全体を拡大（スマホは今まで通り、タブレットは画面いっぱい） -->
+<script>
+(() => {
+  const root = document.documentElement;
+  const MIN_W = 600;   // これより狭い画面（スマホ）は拡大しない
+  const BASE_W = 360;  // 拡大後も、ページの横幅はこれ以上を保つ
+  const overflows = () => {
+    const y = scrollY;
+    scrollTo(0, 1e6);
+    const o = scrollY > 1;
+    scrollTo(0, y);
+    return o;
+  };
+  function fit(){
+    const W = innerWidth, H = innerHeight;
+    root.style.zoom = '';
+    if(W < MIN_W || !('zoom' in root.style)) return;
+    let lo = 1, hi = Math.max(1, W / BASE_W);
+    root.style.zoom = hi;
+    if(!overflows()) return;
+    for(let i = 0; i < 9; i++){
+      const m = (lo + hi) / 2;
+      root.style.zoom = m;
+      if(overflows()) hi = m; else lo = m;
+    }
+    root.style.zoom = Math.max(1, lo * 0.95);
+    scrollTo(0, 0);
+  }
+  let raf = 0;
+  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTimeout(fit, 0)); };
+  addEventListener('resize', later);
+  addEventListener('orientationchange', later);
+  fit();
+  document.fonts && document.fonts.ready.then(later);
+  setTimeout(later, 400);
+})();
+</script>
+</body></html>
+</body></html>

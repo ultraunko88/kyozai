@@ -1,0 +1,665 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!-- stepper: 説明文が切り替わる所でアニメを止め「次へ」で進める＋止める／戻る／最初にもどる -->
+<script>
+(() => {
+  const RN = performance.now.bind(performance), rRAF = window.requestAnimationFrame.bind(window);
+  const rST = window.setTimeout.bind(window), rCT = window.clearTimeout.bind(window);
+  let off = 0, warp = 0, pausedAt = null, seq = 1e7, fast = false;
+  const vnow = () => (pausedAt === null ? RN() : pausedAt) - off + warp;
+  performance.now = vnow;
+  // 早送り中（「戻る」で途中まで再現するとき）は、描画の1コマを待たずに次々と進める（1コマ＝50ms）
+  const rCAF = window.cancelAnimationFrame.bind(window), fq = new Map(), mc = new MessageChannel();
+  let fqOn = false;
+  const flush = () => {
+    fqOn = false;
+    const list = [...fq.values()]; fq.clear();
+    if(fast && pausedAt === null){ warp += 50; const t = vnow(); list.forEach(cb => cb(t)); }
+    else list.forEach(cb => rRAF(() => cb(vnow())));
+  };
+  mc.port1.onmessage = flush;
+  window.requestAnimationFrame = cb => {
+    if(fast){ const id = ++seq; fq.set(id, cb); if(!fqOn){ fqOn = true; mc.port2.postMessage(0); } return id; }
+    return rRAF(() => cb(vnow()));
+  };
+  window.cancelAnimationFrame = id => { if(fq.has(id)) fq.delete(id); else rCAF(id); };
+  const timers = new Map();
+  window.setTimeout = (fn, ms, ...a) => {
+    const id = ++seq, t = {h:null, due: vnow() + (+ms || 0)};
+    t.arm = () => {
+      if(pausedAt !== null){ t.h = null; return; }
+      t.h = rST(() => {
+        t.h = null;
+        if(pausedAt !== null) return t.arm();
+        if(vnow() < t.due - 1){
+          if(!fast) return t.arm();
+          let min = Infinity; timers.forEach(o => { if(o.due < min) min = o.due; });
+          if(t.due > min + 0.5) return t.arm();
+          warp += t.due - vnow();
+        }
+        timers.delete(id);
+        typeof fn === 'function' ? fn(...a) : (0, eval)(fn);
+      }, fast ? 0 : Math.max(0, t.due - vnow()));
+    };
+    timers.set(id, t); t.arm(); return id;
+  };
+  window.clearTimeout = id => { const t = timers.get(id); if(t){ if(t.h) rCT(t.h); timers.delete(id); } else rCT(id); };
+  const rearm = () => timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } t.arm(); });
+  const anims = () => document.getAnimations ? document.getAnimations() : [];
+  const why = new Set();
+  function hold(k){ why.add(k); if(pausedAt !== null) return; pausedAt = RN();
+    timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } }); anims().forEach(a => { try{ a.pause(); }catch(e){} }); }
+  function release(k){ why.delete(k); if(why.size || pausedAt === null) return;
+    off += RN() - pausedAt; pausedAt = null; timers.forEach(t => t.arm());
+    anims().forEach(a => { try{ if(a.playState === 'paused') a.play(); }catch(e){} }); }
+  addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const capEl = $('capT') || $('cap') || document.querySelector('.cap');
+    const playBtn = $('play') || $('replay');
+    let next = $('next'), ownNext = false;
+    if(!capEl || !playBtn) return;
+    const st = document.createElement('style');
+    st.textContent = '#play,#replay,#bk,#pz,#gnext{flex:none;padding-left:10px!important;padding-right:10px!important;white-space:nowrap}#bk:disabled{opacity:.4}#gnext[hidden]{display:none!important}.gated{animation:gp 1.2s ease-in-out infinite}@keyframes gp{50%{opacity:.75}}@media (prefers-reduced-motion:reduce){.gated{animation:none}}@media (max-width:480px){#play,#replay,#bk,#pz{padding-left:7px!important;padding-right:7px!important;font-size:13px!important}#next,#gnext{font-size:13px!important;padding-left:6px!important;padding-right:6px!important;letter-spacing:0!important}}';
+    document.head.appendChild(st);
+    playBtn.textContent = '最初にもどる';
+    const bk = document.createElement('button'); bk.id = 'bk'; bk.type = 'button'; bk.textContent = '戻る'; playBtn.after(bk);
+    const pz = document.createElement('button'); pz.id = 'pz'; pz.type = 'button'; bk.after(pz);
+    if(!next){ next = document.createElement('button'); next.id = 'gnext'; next.type = 'button'; next.className = 'primary'; next.hidden = true; next.textContent = '次へ ▶'; pz.after(next); ownNext = true; }
+    let userPause = false;
+    const showPz = () => { pz.textContent = userPause ? '▶ 再開' : '⏸ 止める'; pz.setAttribute('aria-pressed', userPause); };
+    showPz();
+    const unpause = () => { if(userPause){ userPause = false; release('user'); showPz(); } };
+    pz.addEventListener('click', () => { userPause = !userPause; userPause ? hold('user') : release('user'); showPz(); });
+
+    // この問題を開いてからの「進んだ操作」の記録（'gate'＝説明のつづき、それ以外＝押したボタン）
+    let log = [];
+    const updBk = () => { bk.disabled = !log.length; };
+    const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+    const curTab = () => tabs().findIndex(b => b.getAttribute('aria-selected') === 'true');
+    const locOf = el => {
+      const sel = el.id ? '#' + el.id : el.dataset && el.dataset.s != null ? `[data-s="${el.dataset.s}"]`
+        : el.classList.contains('node') ? '.node' : el.tagName.toLowerCase();
+      return {sel, i: [...document.querySelectorAll(sel)].indexOf(el)};
+    };
+    const hit = el => el && el.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window}));
+
+    let shownHTML = capEl.innerHTML, shownTxt = capEl.textContent.trim(), pend = null, savedLabel = '', userAct = false;
+    const GL = '次へ ▶（つづき）';
+    const obs = new MutationObserver(() => {
+      const txt = capEl.textContent.trim();
+      if(txt === shownTxt) return;
+      if(userAct || !shownTxt || !txt || txt.startsWith(shownTxt)){ shownHTML = capEl.innerHTML; shownTxt = txt; return; }
+      pend = {html:capEl.innerHTML, txt};
+      capEl.innerHTML = shownHTML; obs.takeRecords();
+      hold('gate');
+      if(ownNext) next.hidden = false;
+      else if(next.textContent !== GL){ savedLabel = next.textContent; next.textContent = GL; }
+      next.classList.add('gated');
+      if(rq) pump();
+    });
+    obs.observe(capEl, {childList:true, subtree:true, characterData:true});
+    function endGate(show){
+      if(!pend) return;
+      if(show){ capEl.innerHTML = pend.html; shownHTML = pend.html; shownTxt = pend.txt; obs.takeRecords(); log.push('gate'); updBk(); }
+      pend = null; next.classList.remove('gated');
+      if(ownNext) next.hidden = true; else if(next.textContent === GL) next.textContent = savedLabel;
+      release('gate');
+    }
+    const ctl = e => e.target.closest && e.target.closest('button,input,select,[role="button"],[role="tab"],.node');
+    document.addEventListener('click', e => {
+      const c = ctl(e); if(!c || c === pz || c === bk) return;
+      if(c === next && pend){ e.preventDefault(); e.stopImmediatePropagation(); unpause(); endGate(true); return; }
+      if(c === playBtn){
+        // 「最初にもどる」＝いま開いている問題を最初から（問題を開いた直後の状態へ）
+        const t = tabs()[curTab()];
+        if(t){ e.preventDefault(); e.stopImmediatePropagation(); hit(t); return; }
+      }
+      endGate(false); unpause();
+      userAct = true; rST(() => { userAct = false; }, 0);
+      if(c.getAttribute('role') === 'tab'){ log = []; updBk(); return; }
+      if(c.matches('input,select')) return;
+      const before = curTab();
+      log.push(locOf(c)); updBk();
+      rST(() => { if(curTab() !== before){ log = []; updBk(); } }, 0);
+    }, true);
+    ['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => {
+      if(e.target === pz || e.target === bk) return;
+      if(t === 'input'){ endGate(false); unpause(); }
+      userAct = true; rST(() => { userAct = false; }, 0);
+    }, true));
+
+    // 「戻る」＝この問題を最初からやり直し、1つ前の所まで早送りで再現する
+    let rq = null, guard = 0;
+    function finish(){
+      rq = null; rCT(guard);
+      if(fast){ fast = false; rearm(); }
+    }
+    function pump(){
+      while(rq && rq.length){
+        const a = rq[0];
+        if(a === 'gate'){ if(!pend) return; rq.shift(); endGate(true); continue; }
+        rq.shift();
+        const el = document.querySelectorAll(a.sel)[a.i];
+        if(!el){ finish(); return; }
+        hit(el);
+      }
+      finish();
+    }
+    bk.addEventListener('click', () => {
+      if(!log.length || rq) return;
+      const want = log.slice(0, -1), t = tabs()[curTab()];
+      unpause();
+      if(!t) return;
+      hit(t);                       // 問題の最初へ（ここで記録は空になる）
+      if(!want.length){ updBk(); return; }
+      rq = want; fast = true; rearm();
+      guard = rST(finish, 8000);    // 念のため：再現できなければ早送りをやめる
+      pump();
+    });
+    updBk();
+  });
+})();
+</script>
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>中2 p30 問3 手つなぎ反応実験〔動物〕</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* 1画面完結：問題 → 図とアニメ → (1)〜(5)タブ → 次へで答え */
+:root{
+  --bg:#eef3f6; --card:#ffffff; --ink:#17232d; --sub:#5a6b78; --line:#cdd8e0;
+  --btn:#17232d; --btnInk:#ffffff; --soft:#e3ebf0; --hl:#fff1c9;
+  --skin:#fbefe4; --edge:#9b8878; --nerve:#b4bec7; --nerveFill:#e9e1ea; --muscle:#f3bcb2;
+  --cns:#d9701a; --per:#2f8a5a; --sens:#1d6fc0; --mot:#d2453b;
+  --f:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --skin:#26313a; --edge:#7d8c99; --nerve:#4c5b67; --nerveFill:#3a3542; --muscle:#6e3c37;
+  --cns:#ff9d47; --per:#4fcf8c; --sens:#5fb0ff; --mot:#ff6b5f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --skin:#26313a; --edge:#7d8c99; --nerve:#4c5b67; --nerveFill:#3a3542; --muscle:#6e3c37;
+  --cns:#ff9d47; --per:#4fcf8c; --sens:#5fb0ff; --mot:#ff6b5f; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);margin:0}
+body{color:var(--ink);font-family:var(--f);font-size:14px;line-height:1.5;
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+button{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;padding:5px 10px;font-weight:500}
+button:focus-visible{outline:2px solid var(--sens);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:700}
+.prob{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;line-height:1.55}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cap{background:var(--hl);padding:5px 8px 5px 10px;font-size:13px;font-weight:700;height:48px;overflow:hidden;display:flex;align-items:center;gap:8px;line-height:1.4}
+.cap span#capT{flex:1}
+.cap button{flex:none;font-size:12px;padding:3px 8px}
+.rb{font-size:11px;font-weight:500;color:var(--sub)}
+svg{display:block;width:100%;height:auto}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.tabs button{padding:4px 0;font-size:13.5px}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+.tabs button.done:not([aria-selected="true"])::after{content:"✓";font-size:10px;color:var(--per);margin-left:1px}
+.ans{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:5px}
+.q{margin:0;font-size:13.5px}
+.reveal{display:flex;flex-direction:column;gap:2px;min-height:3.6em}
+.reveal.wait{color:var(--sub);font-size:12.5px;justify-content:center}
+.a{font-weight:700;font-size:15.5px;color:var(--mot)}
+.a::before{content:"答え";font-size:11px;color:#fff;background:var(--mot);border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:2px;font-weight:700}
+.why{color:var(--sub);font-size:12.5px}
+/* ボタンは画面の下に固定 */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.bar div{max-width:520px;margin:0 auto;display:flex;gap:8px}
+.bar button{padding:9px 0;font-size:14.5px}
+#play{flex:1}
+#next{flex:2}
+
+/* SVG：体の中 */
+.grp .nv{fill:none;stroke:var(--nerve);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:stroke .35s,stroke-width .35s}
+.grp.on .nv{stroke:var(--c);stroke-width:3}
+.grp .nv.cord{stroke-width:7}
+.grp.on .nv.cord{stroke-width:8}
+.grp .fillN{fill:var(--nerveFill);stroke:var(--nerve);stroke-width:1.2;transition:fill .35s,stroke .35s}
+.grp.on .fillN{fill:var(--c);stroke:var(--c)}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pl .7s ease-in-out 2}
+@keyframes pl{50%{transform:scale(1.2)}}
+.mus{transform-box:fill-box;transform-origin:center;transition:transform .35s,fill .35s;fill:var(--muscle)}
+.mus.flex{transform:scale(1.2,1.7);fill:var(--mot)}
+.spark{opacity:0;transition:opacity .25s}
+.spark.show{opacity:1;animation:bl .5s ease-in-out 3}
+@keyframes bl{50%{opacity:.3}}
+/* SVG：輪 */
+.hd{fill:var(--skin);stroke:var(--edge);stroke-width:1.2;transition:fill .2s,stroke .2s}
+.hd.lit{fill:var(--sens);stroke:var(--sens)}
+.hd.cur{fill:#f2b100;stroke:#f2b100}
+.hd.st{stroke:var(--mot);stroke-width:2.4}
+#arcBase{fill:none;stroke:var(--edge);stroke-width:2}
+#arc{fill:none;stroke:var(--sens);stroke-width:3.5;stroke-linecap:round}
+.row rect{fill:transparent;transition:fill .3s}
+.row.hit rect{fill:var(--hl)}
+.row text{font-size:12px;fill:var(--ink)}
+/* SVG：道すじ */
+.node{cursor:pointer}
+.node rect{fill:var(--card);stroke:var(--sub);stroke-width:1;transition:fill .3s}
+.node text{fill:var(--ink);font-size:11px;font-weight:700;text-anchor:middle}
+.node.ask rect{stroke-dasharray:3 2}
+.node.ask text{fill:var(--sub)}
+.node.on rect{fill:var(--c);stroke:var(--c)}
+.node.on text{fill:var(--card)}
+.node.flash rect{animation:fl .5s ease-in-out 3}
+@keyframes fl{50%{fill:var(--hl)}}
+@media (prefers-reduced-motion:reduce){.pulse,.spark.show,.node.flash rect{animation:none}}
+</style>
+</head><body>
+<div class="wrap">
+  <div class="prob">20人で手をつなぎ輪になる。スタートの人はストップウォッチを押すと同時に左手でとなりの手をにぎる。右手をにぎられた人は、すぐ左手で次の人をにぎる。最後の人はにぎられたらストップウォッチを止める。</div>
+
+  <div class="stage">
+    <div class="cap"><span id="capT" aria-live="polite"></span></div>
+    <svg id="svg" viewBox="0 0 360 290" role="img" aria-label="20人で手をつないだ輪と、1人の体の中で信号が伝わる道すじの図">
+      <!-- ===== 輪（左） ===== -->
+      <text x="4" y="14" font-size="11" fill="var(--sub)">上から見た輪</text>
+      <path id="arcBase" d="M88 182 A62 62 0 1 1 88 58 A62 62 0 1 1 88 182"/>
+      <path id="arc" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1" d="M88 182 A62 62 0 1 1 88 58 A62 62 0 1 1 88 182"/>
+      <g id="ring"></g>
+      <!-- ストップウォッチ -->
+      <circle cx="88" cy="120" r="30" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>
+      <rect x="84" y="85" width="8" height="5" rx="1" fill="var(--ink)"/>
+      <text id="sw" x="88" y="124" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">0.00</text>
+      <text id="swSub" x="88" y="139" text-anchor="middle" font-size="11" fill="var(--sub)">秒</text>
+      <text id="nLabel" x="88" y="110" text-anchor="middle" font-size="11" fill="var(--sub)">20人</text>
+      <text x="100" y="200" font-size="11" fill="var(--mot)" font-weight="700">← スタートの人</text>
+      <!-- 結果の表 -->
+      <g id="tbl">
+        <g class="row" data-r="0"><rect x="10" y="203" width="150" height="16" rx="3"/><text x="16" y="215">1回目</text><text x="150" y="215" text-anchor="end">6.25 秒</text></g>
+        <g class="row" data-r="1"><rect x="10" y="219" width="150" height="16" rx="3"/><text x="16" y="231">2回目</text><text x="150" y="231" text-anchor="end">5.35 秒</text></g>
+        <g class="row" data-r="2"><rect x="10" y="235" width="150" height="16" rx="3"/><text x="16" y="247">3回目</text><text x="150" y="247" text-anchor="end">5.45 秒</text></g>
+      </g>
+
+      <!-- ===== 1人の体の中（右） ===== -->
+      <text x="186" y="14" font-size="11" fill="var(--sub)">1人の体の中（前から）</text>
+      <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <g stroke="var(--edge)">
+          <circle cx="270" cy="38" r="18.5" fill="var(--edge)" stroke="none"/>
+          <path d="M270 54 V62" stroke-width="14"/>
+          <path d="M270 76 V140" stroke-width="45"/>
+          <path d="M252 72 L222 102 L196 128" stroke-width="13"/>
+          <path d="M288 72 L318 102 L344 128" stroke-width="13"/>
+          <path d="M260 152 L256 234" stroke-width="17"/>
+          <path d="M280 152 L284 234" stroke-width="17"/>
+        </g>
+        <g stroke="var(--skin)">
+          <circle cx="270" cy="38" r="17" fill="var(--skin)" stroke="none"/>
+          <path d="M270 54 V62" stroke-width="11"/>
+          <path d="M270 76 V140" stroke-width="42"/>
+          <path d="M252 72 L222 102 L196 128" stroke-width="10"/>
+          <path d="M288 72 L318 102 L344 128" stroke-width="10"/>
+          <path d="M260 152 L256 234" stroke-width="14"/>
+          <path d="M280 152 L284 234" stroke-width="14"/>
+        </g>
+      </g>
+      <g transform="rotate(45 330 114)"><ellipse id="mus" class="mus" cx="330" cy="114" rx="11" ry="4.5"/></g>
+      <g class="grp" data-g="cord" style="--c:var(--cns)"><path class="nv cord" d="M270 46 V146"/></g>
+      <g class="grp" data-g="brain" style="--c:var(--cns)"><ellipse id="brainE" class="fillN" cx="270" cy="33" rx="12" ry="9"/></g>
+      <g class="grp" data-g="sens" style="--c:var(--sens)"><path class="nv" d="M196 128 L222 102 L250 76 Q262 76 270 88"/></g>
+      <g class="grp" data-g="mot" style="--c:var(--mot)"><path class="nv" d="M270 88 Q278 76 290 76 L318 102 L344 128"/></g>
+      <!-- となりの人の手 -->
+      <g fill="var(--soft)" stroke="var(--edge)" stroke-width="1.2">
+        <ellipse id="handIn" cx="190" cy="136" rx="8" ry="6"/>
+        <ellipse id="handOut" cx="351" cy="136" rx="8" ry="6"/>
+      </g>
+      <polygon id="spark" class="spark" points="190,124 193,118 196,124 202,122 197,127 200,133 194,130 188,134 190,128 184,126" transform="translate(-8 -4)" fill="#f2b100"/>
+      <g font-size="11" fill="var(--ink)" text-anchor="middle">
+        <text x="196" y="158">右手</text><text x="196" y="171" fill="var(--sub)">にぎられる</text>
+        <text x="342" y="158">左手</text><text x="342" y="171" fill="var(--sub)">にぎる</text>
+      </g>
+      <text x="300" y="248" font-size="11" fill="var(--sub)" text-anchor="middle">右手 → 体の中 → 左手</text>
+
+      <!-- 信号の通り道（見えない） -->
+      <g fill="none" stroke="none">
+        <path id="rSens" d="M196 128 L222 102 L250 76 Q262 76 270 88"/>
+        <path id="rUp" d="M270 88 L270 33"/>
+        <path id="rDown" d="M270 33 L270 88"/>
+        <path id="rMot" d="M270 88 Q278 76 290 76 L318 102 L340 124"/>
+      </g>
+
+      <!-- ===== 信号の道すじ（下） ===== -->
+      <text x="4" y="266" font-size="11" fill="var(--sub)" font-weight="700">道すじ</text>
+      <g id="chain"></g>
+      <g id="fx"></g>
+    </svg>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ans">
+    <p class="q" id="q"></p>
+    <div id="rv"></div>
+  </div>
+</div>
+<div class="bar"><div>
+  <button id="play">▶ もう一度</button>
+  <button id="next" class="primary"></button>
+</div></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const svg = $('svg'), fx = $('fx'), NS = 'http://www.w3.org/2000/svg';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let tab = 0, token = 0;
+const shown = new Set();   // 答えを見た問題
+const SENS = 'var(--sens)', MOT = 'var(--mot)', CNS = 'var(--cns)';
+
+// ---- 道すじ（7つの箱）。ask＝答えになる言葉（答えを見るまで「？」） ----
+const R = t => `<span class="rb">（${t}）</span>`;
+const NODES = [
+  {k:'skin',  w:'皮膚',     c:'var(--per)',  ask:1, info:`皮膚${R('ひふ')}：体の表面をおおう<b>感覚器官</b>${R('かんかくきかん')}。さわられた・おされた刺激を受けとる`},
+  {k:'sens',  w:'感覚神経', c:SENS,          info:`感覚神経${R('かんかくしんけい')}：受けとった刺激の信号を、脊髄・脳へ運ぶ神経`},
+  {k:'cord',  w:'脊髄',     c:CNS,           info:`脊髄${R('せきずい')}：背骨の中を通る神経の太い束。体と脳をつなぐ中継点`},
+  {k:'brain', w:'脳',       c:CNS, ask:1,    info:`脳${R('のう')}：信号を受けとって「どうするか」を判断し、命令を出す司令塔`},
+  {k:'cord2', w:'脊髄',     c:CNS,           info:`脊髄${R('せきずい')}：脳からの命令も、ここを通って体へ向かう`},
+  {k:'mot',   w:'運動神経', c:MOT, ask:1,    info:`運動神経${R('うんどうしんけい')}：脳・脊髄の命令を筋肉へ運ぶ神経`},
+  {k:'mus',   w:'筋肉',     c:'var(--mot)',  info:`筋肉${R('きんにく')}：命令を受けると縮んで、手を動かす<b>運動器官</b>${R('うんどうきかん')}`},
+];
+const known = new Set(NODES.filter(n => !n.ask).map(n => n.k));
+(function buildChain(){
+  const g = $('chain'); let h = '';
+  NODES.forEach((n, i) => {
+    const x = 1 + i * 51.3;
+    h += `<g class="node" data-k="${n.k}" style="--c:${n.c}" tabindex="0" role="button"><rect x="${x}" y="270" width="46" height="19" rx="5"/><text x="${x + 23}" y="283.5"></text></g>`;
+    if(i < 6) h += `<path d="M${x + 47.3} 276 l3 3.5 l-3 3.5" fill="none" stroke="var(--sub)" stroke-width="1.3"/>`;
+  });
+  g.innerHTML = h;
+})();
+function renderChain(flash = []){
+  svg.querySelectorAll('.node').forEach(el => {
+    const n = NODES.find(x => x.k === el.dataset.k), has = known.has(n.k);
+    el.classList.toggle('ask', !has);
+    el.querySelector('text').textContent = has ? n.w : '？';
+    el.classList.remove('flash');
+    if(flash.includes(n.k)){ void el.getBBox(); el.classList.add('flash'); }
+  });
+}
+const lightNodes = (...ks) => svg.querySelectorAll('.node').forEach(e => e.classList.toggle('on', ks.includes(e.dataset.k)));
+
+// ---- 表示の部品 ----
+const cap = t => { $('capT').innerHTML = t; };
+const on = (...gs) => svg.querySelectorAll('.grp').forEach(e => e.classList.toggle('on', gs.includes(e.dataset.g)));
+const wait = (ms, tk) => new Promise((res, rej) => setTimeout(() => tk === token ? res() : rej(0), reduce ? 0 : ms));
+function pulse(){ const b = $('brainE'); b.classList.remove('pulse'); void b.getBBox(); b.classList.add('pulse'); }
+const spark = v => $('spark').classList.toggle('show', v);
+const flex = v => $('mus').classList.toggle('flex', v);
+const rows = (...rs) => svg.querySelectorAll('.row').forEach(e => e.classList.toggle('hit', rs.includes(+e.dataset.r)));
+function hands(inOn, outOn){
+  $('handIn').style.fill = inOn ? 'var(--sens)' : '';
+  $('handOut').style.fill = outOn ? 'var(--mot)' : '';
+}
+
+// 信号（光る点）を通り道にそって動かす
+function dot(p, col, ms, tk){
+  p = $(p);
+  return new Promise((res, rej) => {
+    if(reduce) return res();
+    const L = p.getTotalLength();
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('r', 4.5); c.setAttribute('fill', col);
+    c.setAttribute('stroke', 'var(--card)'); c.setAttribute('stroke-width', 1.5);
+    fx.appendChild(c);
+    const t0 = performance.now();
+    const step = now => {
+      if(tk !== token){ c.remove(); return rej(0); }
+      const t = Math.min(1, (now - t0) / ms), pt = p.getPointAtLength(t * L);
+      c.setAttribute('cx', pt.x); c.setAttribute('cy', pt.y);
+      if(t < 1) requestAnimationFrame(step); else { c.remove(); res(); }
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+// ---- 輪 ----
+let N = 20;
+function buildRing(n){
+  N = n;
+  const r = n > 20 ? 4.2 : 6.5;
+  let h = '';
+  for(let i = 0; i < n; i++){
+    const a = Math.PI / 2 + i * 2 * Math.PI / n;
+    h += `<circle class="hd${i === 0 ? ' st' : ''}" data-i="${i}" cx="${(88 + 62 * Math.cos(a)).toFixed(1)}" cy="${(120 + 62 * Math.sin(a)).toFixed(1)}" r="${r}"/>`;
+  }
+  $('ring').innerHTML = h;
+  $('nLabel').textContent = n + '人';
+}
+function ringState(p){
+  const k = Math.min(N, Math.floor(p * N + 1e-6));
+  $('ring').querySelectorAll('.hd').forEach((c, i) => {
+    const j = i === 0 ? N : i;  // スタートの人は最後に（ストップウォッチを止める手元）
+    c.classList.toggle('lit', j <= k);
+    c.classList.toggle('cur', p > 0 && p < 1 && j === k + 1);
+  });
+  $('arc').setAttribute('stroke-dashoffset', 1 - p);
+}
+const sw = (t, sub = '秒') => { $('sw').textContent = t.toFixed(2); $('swSub').textContent = sub; };
+const swHide = () => { $('sw').textContent = '？'; $('swSub').textContent = '秒'; };
+// 信号が輪を一周する（secは実験の秒数。画面では 0.4倍速）
+function runRing(sec, tk, speed = 400, hide = false){
+  return new Promise((res, rej) => {
+    if(reduce){ ringState(1); hide ? swHide() : sw(sec); return res(); }
+    const ms = sec * speed, t0 = performance.now();
+    const step = now => {
+      if(tk !== token) return rej(0);
+      const p = Math.min(1, (now - t0) / ms);
+      ringState(p); hide ? swHide() : sw(sec * p);
+      if(p < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+function resetRing(n = 20){ buildRing(n); ringState(0); sw(0); }
+
+function reset(){
+  on(); lightNodes(); fx.innerHTML = ''; spark(false); flex(false); hands(false, false); rows();
+  $('brainE').classList.remove('pulse');
+  resetRing(20);
+}
+
+// ---- 問題ごとの場面 ----
+const Q = [
+  { t:'(1)', q:'この実験で、刺激を受けとった感覚器官は何か。',
+    a:'皮膚（ひふ）', w:'となりの人に手を「にぎられた（さわられた）」という刺激を、右手の皮膚で受けとった。',
+    k:['skin'],
+    async run(tk){
+      hands(true, false);
+      cap('となりの人に、右手をぎゅっとにぎられた！');
+      await wait(1100, tk);
+      spark(true); lightNodes('skin');
+      cap(`手の表面をおおう部分が、その刺激を受けとる（感覚器官${R('かんかくきかん')}）`);
+      await wait(1600, tk);
+      on('sens'); lightNodes('skin', 'sens');
+      cap(`受けとった信号は、感覚神経${R('かんかくしんけい')}で体の中へ`);
+      await dot('rSens', SENS, 1300, tk);
+    }},
+  { t:'(2)', q:'「左手をにぎれ」という命令の信号を出したのはどこか。',
+    a:'脳（のう）', w:'「にぎられたら、にぎる」と自分で考えて（意識して）行う反応なので、脳が判断して命令を出す。※熱い物にさわって思わず手を引っこめる「反射」は、脊髄が命令を出す。',
+    k:['brain'],
+    async run(tk){
+      hands(true, false); spark(true);
+      on('sens'); lightNodes('skin', 'sens');
+      cap('右手で受けとった信号が、感覚神経を通って……');
+      await dot('rSens', SENS, 1200, tk);
+      on('sens', 'cord'); lightNodes('cord');
+      cap(`背骨の中の脊髄${R('せきずい')}を通って、さらに上へ`);
+      await dot('rUp', SENS, 900, tk);
+      on('sens', 'cord', 'brain'); lightNodes('brain'); pulse();
+      cap('頭の中のここで「よし、左手でにぎれ！」と判断して命令を出す');
+    }},
+  { t:'(3)', q:'(2)の命令の信号を、左手（運動器官）に伝える神経を何というか。',
+    a:'運動神経（うんどうしんけい）', w:'脳 → 脊髄 →（運動神経）→ 左手の筋肉。命令を受けた筋肉が縮んで、手をにぎる。',
+    k:['mot'],
+    async run(tk){
+      on('brain'); lightNodes('brain'); pulse();
+      cap('脳が「左手でにぎれ！」と命令を出す');
+      await wait(1200, tk);
+      on('brain', 'cord'); lightNodes('cord2');
+      cap('命令の信号が、脊髄を下りて……');
+      await dot('rDown', MOT, 900, tk);
+      on('brain', 'cord', 'mot'); lightNodes('mot');
+      cap('腕の神経を通って、左手の筋肉へ届く');
+      await dot('rMot', MOT, 1300, tk);
+      flex(true); hands(false, true); lightNodes('mus');
+      cap(`筋肉${R('きんにく')}が縮んで、となりの人の手をにぎる！`);
+    }},
+  { t:'(4)', q:'この実験をくり返すと、かかる時間はどのように変化したか。',
+    a:'1回目より短くなった', w:'6.25秒 → 5.35秒 → 5.45秒。くり返して慣れると、にぎられてから「にぎれ」と命令するまでの判断が速くなる。2回目以降はほぼ同じ。',
+    k:[],
+    async run(tk){
+      const T = [6.25, 5.35, 5.45];
+      for(let i = 0; i < 3; i++){
+        resetRing(20); rows();
+        cap(`${i + 1}回目：信号（にぎる→にぎられる）が輪を一周すると……`);
+        await wait(500, tk);
+        await runRing(T[i], tk);
+        rows(...[0, 1, 2].slice(0, i + 1));
+        cap(`${i + 1}回目は ${T[i].toFixed(2)} 秒`);
+        await wait(1200, tk);
+      }
+      cap('表の時間を、1回目・2回目・3回目とくらべてみよう');
+    }},
+  { t:'(5)', q:'人数を40人にすると、1人あたりにかかる時間は？　ア ほとんど変化しない　イ 約2倍になる　ウ 約半分になる',
+    a:'ア　ほとんど変化しない', w:'3回目の5.45秒なら、1人あたり 5.45÷20＝約0.27秒。40人にすると全体の時間は約2倍になるが、1人が反応する時間は人数に関係なくほとんど同じ。',
+    k:[],
+    async run(tk){
+      resetRing(20); rows(2);
+      cap('20人のとき（3回目）は、一周 5.45 秒');
+      await wait(600, tk);
+      await runRing(5.45, tk);
+      await wait(900, tk);
+      resetRing(40);
+      cap('人数を2倍の40人にすると……');
+      await wait(700, tk);
+      await runRing(10.9, tk, 400, true);
+      cap('全体の時間は 約2倍 になる。では、1人あたりの時間は？');
+    }},
+];
+
+// ---- 道すじの箱をタップ：用語の説明と、その部分を光らせる ----
+async function explain(k){
+  const n = NODES.find(x => x.k === k);
+  token++; const tk = token;
+  on(); lightNodes(k); fx.innerHTML = ''; spark(false); flex(false); hands(false, false);
+  if(!known.has(k)){ cap('ここは問題の答え。「次へ」で出てきます'); return; }
+  cap(n.info);
+  try{
+    if(k === 'skin'){ hands(true, false); spark(true); }
+    if(k === 'sens'){ on('sens'); await dot('rSens', SENS, 1200, tk); }
+    if(k === 'cord'){ on('cord'); await dot('rUp', SENS, 900, tk); }
+    if(k === 'brain'){ on('brain'); pulse(); }
+    if(k === 'cord2'){ on('cord'); await dot('rDown', MOT, 900, tk); }
+    if(k === 'mot'){ on('mot'); await dot('rMot', MOT, 1200, tk); }
+    if(k === 'mus'){ flex(true); hands(false, true); }
+  }catch(e){}
+}
+$('chain').addEventListener('click', e => { const g = e.target.closest('.node'); if(g) explain(g.dataset.k); });
+$('chain').addEventListener('keydown', e => { const g = e.target.closest('.node'); if(g && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); explain(g.dataset.k); } });
+
+// ---- 画面 ----
+function play(){
+  token++; reset();
+  Q[tab].run(token).catch(() => {});
+}
+function render(){
+  $('tabs').innerHTML = Q.map((x, i) =>
+    `<button role="tab" aria-selected="${i === tab}" class="${shown.has(i) ? 'done' : ''}" data-i="${i}">${x.t}</button>`).join('');
+  const x = Q[tab];
+  $('q').textContent = `${x.t} ${x.q}`;
+  if(shown.has(tab)){
+    $('rv').className = 'reveal';
+    $('rv').innerHTML = `<span class="a">${x.a}</span><span class="why">${x.w}</span>`;
+    $('next').textContent = tab < Q.length - 1 ? `次の問題 ${Q[tab + 1].t} へ ▶` : '(1) にもどる';
+  } else {
+    $('rv').className = 'reveal wait';
+    $('rv').textContent = 'アニメを見て考えよう。「次へ」で答えが出ます。';
+    $('next').textContent = '次へ（答えを見る）';
+  }
+}
+$('next').onclick = () => {
+  if(!shown.has(tab)){
+    shown.add(tab);
+    Q[tab].k.forEach(k => known.add(k));
+    renderChain(Q[tab].k);
+    render();
+  } else go((tab + 1) % Q.length);
+};
+// 問題を開くたびに答えをかくす（「次へ」を押すまで出ない）
+function go(i){
+  tab = i;
+  shown.delete(i);
+  Q[i].k.forEach(k => known.delete(k));
+  renderChain(); render(); play();
+}
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  go(+b.dataset.i);
+});
+$('play').onclick = play;
+
+// 解答欄の高さを「いちばん長い答え」に合わせて固定し、次へボタンが動かないようにする
+function fixAnsHeight(){
+  const box = document.querySelector('.ans'), keep = new Set(shown), t0 = tab;
+  box.style.minHeight = '';
+  let h = 0;
+  Q.forEach((_, i) => { tab = i; shown.add(i); render(); h = Math.max(h, box.offsetHeight); });
+  shown.clear(); keep.forEach(i => shown.add(i)); tab = t0; render();
+  box.style.minHeight = h + 'px';
+}
+addEventListener('resize', fixAnsHeight);
+document.fonts && document.fonts.ready.then(fixAnsHeight);
+
+resetRing(20); render(); fixAnsHeight(); renderChain();
+cap('下の「道すじ」の言葉をタップすると説明が出ます');
+setTimeout(play, 1200);
+})();
+</script>
+<!-- autofit: 画面サイズに合わせて全体を拡大（スマホは今まで通り、タブレットは画面いっぱい） -->
+<script>
+(() => {
+  const root = document.documentElement;
+  const MIN_W = 600;   // これより狭い画面（スマホ）は拡大しない
+  const BASE_W = 360;  // 拡大後も、ページの横幅はこれ以上を保つ
+  const overflows = () => {
+    const y = scrollY;
+    scrollTo(0, 1e6);
+    const o = scrollY > 1;
+    scrollTo(0, y);
+    return o;
+  };
+  function fit(){
+    const W = innerWidth, H = innerHeight;
+    root.style.zoom = '';
+    if(W < MIN_W || !('zoom' in root.style)) return;
+    let lo = 1, hi = Math.max(1, W / BASE_W);
+    root.style.zoom = hi;
+    if(!overflows()) return;
+    for(let i = 0; i < 9; i++){
+      const m = (lo + hi) / 2;
+      root.style.zoom = m;
+      if(overflows()) hi = m; else lo = m;
+    }
+    root.style.zoom = Math.max(1, lo * 0.95);
+    scrollTo(0, 0);
+  }
+  let raf = 0;
+  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTimeout(fit, 0)); };
+  addEventListener('resize', later);
+  addEventListener('orientationchange', later);
+  fit();
+  document.fonts && document.fonts.ready.then(later);
+  setTimeout(later, 400);
+})();
+</script>
+</body></html>
+
+</body></html>
