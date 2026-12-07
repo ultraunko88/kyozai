@@ -1,0 +1,580 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!-- stepper: 説明文が切り替わる所でアニメを止め「次へ」で進める＋止める／戻る／最初にもどる -->
+<script>
+(() => {
+  const RN = performance.now.bind(performance), rRAF = window.requestAnimationFrame.bind(window);
+  const rST = window.setTimeout.bind(window), rCT = window.clearTimeout.bind(window);
+  let off = 0, warp = 0, pausedAt = null, seq = 1e7, fast = false;
+  const vnow = () => (pausedAt === null ? RN() : pausedAt) - off + warp;
+  performance.now = vnow;
+  // 早送り中（「戻る」で途中まで再現するとき）は、描画の1コマを待たずに次々と進める（1コマ＝50ms）
+  const rCAF = window.cancelAnimationFrame.bind(window), fq = new Map(), mc = new MessageChannel();
+  let fqOn = false;
+  const flush = () => {
+    fqOn = false;
+    const list = [...fq.values()]; fq.clear();
+    if(fast && pausedAt === null){ warp += 50; const t = vnow(); list.forEach(cb => cb(t)); }
+    else list.forEach(cb => rRAF(() => cb(vnow())));
+  };
+  mc.port1.onmessage = flush;
+  window.requestAnimationFrame = cb => {
+    if(fast){ const id = ++seq; fq.set(id, cb); if(!fqOn){ fqOn = true; mc.port2.postMessage(0); } return id; }
+    return rRAF(() => cb(vnow()));
+  };
+  window.cancelAnimationFrame = id => { if(fq.has(id)) fq.delete(id); else rCAF(id); };
+  const timers = new Map();
+  window.setTimeout = (fn, ms, ...a) => {
+    const id = ++seq, t = {h:null, due: vnow() + (+ms || 0)};
+    t.arm = () => {
+      if(pausedAt !== null){ t.h = null; return; }
+      t.h = rST(() => {
+        t.h = null;
+        if(pausedAt !== null) return t.arm();
+        if(vnow() < t.due - 1){
+          if(!fast) return t.arm();
+          let min = Infinity; timers.forEach(o => { if(o.due < min) min = o.due; });
+          if(t.due > min + 0.5) return t.arm();
+          warp += t.due - vnow();
+        }
+        timers.delete(id);
+        typeof fn === 'function' ? fn(...a) : (0, eval)(fn);
+      }, fast ? 0 : Math.max(0, t.due - vnow()));
+    };
+    timers.set(id, t); t.arm(); return id;
+  };
+  window.clearTimeout = id => { const t = timers.get(id); if(t){ if(t.h) rCT(t.h); timers.delete(id); } else rCT(id); };
+  const rearm = () => timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } t.arm(); });
+  const anims = () => document.getAnimations ? document.getAnimations() : [];
+  const why = new Set();
+  function hold(k){ why.add(k); if(pausedAt !== null) return; pausedAt = RN();
+    timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } }); anims().forEach(a => { try{ a.pause(); }catch(e){} }); }
+  function release(k){ why.delete(k); if(why.size || pausedAt === null) return;
+    off += RN() - pausedAt; pausedAt = null; timers.forEach(t => t.arm());
+    anims().forEach(a => { try{ if(a.playState === 'paused') a.play(); }catch(e){} }); }
+  addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const capEl = $('capT') || $('cap') || document.querySelector('.cap');
+    const playBtn = $('play') || $('replay');
+    let next = $('next'), ownNext = false;
+    if(!capEl || !playBtn) return;
+    const st = document.createElement('style');
+    st.textContent = '#play,#replay,#bk,#pz,#gnext{flex:none;padding-left:10px!important;padding-right:10px!important;white-space:nowrap}#bk:disabled{opacity:.4}#gnext[hidden]{display:none!important}.gated{animation:gp 1.2s ease-in-out infinite}@keyframes gp{50%{opacity:.75}}@media (prefers-reduced-motion:reduce){.gated{animation:none}}@media (max-width:480px){#play,#replay,#bk,#pz{padding-left:7px!important;padding-right:7px!important;font-size:13px!important}#next,#gnext{font-size:13px!important;padding-left:6px!important;padding-right:6px!important;letter-spacing:0!important}}';
+    document.head.appendChild(st);
+    playBtn.textContent = '最初にもどる';
+    const bk = document.createElement('button'); bk.id = 'bk'; bk.type = 'button'; bk.textContent = '戻る'; playBtn.after(bk);
+    const pz = document.createElement('button'); pz.id = 'pz'; pz.type = 'button'; bk.after(pz);
+    if(!next){ next = document.createElement('button'); next.id = 'gnext'; next.type = 'button'; next.className = 'primary'; next.hidden = true; next.textContent = '次へ ▶'; pz.after(next); ownNext = true; }
+    let userPause = false;
+    const showPz = () => { pz.textContent = userPause ? '▶ 再開' : '⏸ 止める'; pz.setAttribute('aria-pressed', userPause); };
+    showPz();
+    const unpause = () => { if(userPause){ userPause = false; release('user'); showPz(); } };
+    pz.addEventListener('click', () => { userPause = !userPause; userPause ? hold('user') : release('user'); showPz(); });
+
+    // この問題を開いてからの「進んだ操作」の記録（'gate'＝説明のつづき、それ以外＝押したボタン）
+    let log = [];
+    const updBk = () => { bk.disabled = !log.length; };
+    const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+    const curTab = () => tabs().findIndex(b => b.getAttribute('aria-selected') === 'true');
+    const locOf = el => {
+      const sel = el.id ? '#' + el.id : el.dataset && el.dataset.s != null ? `[data-s="${el.dataset.s}"]`
+        : el.classList.contains('node') ? '.node' : el.tagName.toLowerCase();
+      return {sel, i: [...document.querySelectorAll(sel)].indexOf(el)};
+    };
+    const hit = el => el && el.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window}));
+
+    let shownHTML = capEl.innerHTML, shownTxt = capEl.textContent.trim(), pend = null, savedLabel = '', userAct = false;
+    const GL = '次へ ▶（つづき）';
+    const obs = new MutationObserver(() => {
+      const txt = capEl.textContent.trim();
+      if(txt === shownTxt) return;
+      if(userAct || !shownTxt || !txt || txt.startsWith(shownTxt)){ shownHTML = capEl.innerHTML; shownTxt = txt; return; }
+      pend = {html:capEl.innerHTML, txt};
+      capEl.innerHTML = shownHTML; obs.takeRecords();
+      hold('gate');
+      if(ownNext) next.hidden = false;
+      else if(next.textContent !== GL){ savedLabel = next.textContent; next.textContent = GL; }
+      next.classList.add('gated');
+      if(rq) pump();
+    });
+    obs.observe(capEl, {childList:true, subtree:true, characterData:true});
+    function endGate(show){
+      if(!pend) return;
+      if(show){ capEl.innerHTML = pend.html; shownHTML = pend.html; shownTxt = pend.txt; obs.takeRecords(); log.push('gate'); updBk(); }
+      pend = null; next.classList.remove('gated');
+      if(ownNext) next.hidden = true; else if(next.textContent === GL) next.textContent = savedLabel;
+      release('gate');
+    }
+    const ctl = e => e.target.closest && e.target.closest('button,input,select,[role="button"],[role="tab"],.node');
+    document.addEventListener('click', e => {
+      const c = ctl(e); if(!c || c === pz || c === bk) return;
+      if(c === next && pend){ e.preventDefault(); e.stopImmediatePropagation(); unpause(); endGate(true); return; }
+      if(c === playBtn){
+        // 「最初にもどる」＝いま開いている問題を最初から（問題を開いた直後の状態へ）
+        const t = tabs()[curTab()];
+        if(t){ e.preventDefault(); e.stopImmediatePropagation(); hit(t); return; }
+      }
+      endGate(false); unpause();
+      userAct = true; rST(() => { userAct = false; }, 0);
+      if(c.getAttribute('role') === 'tab'){ log = []; updBk(); return; }
+      if(c.matches('input,select')) return;
+      const before = curTab();
+      log.push(locOf(c)); updBk();
+      rST(() => { if(curTab() !== before){ log = []; updBk(); } }, 0);
+    }, true);
+    ['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => {
+      if(e.target === pz || e.target === bk) return;
+      if(t === 'input'){ endGate(false); unpause(); }
+      userAct = true; rST(() => { userAct = false; }, 0);
+    }, true));
+
+    // 「戻る」＝この問題を最初からやり直し、1つ前の所まで早送りで再現する
+    let rq = null, guard = 0;
+    function finish(){
+      rq = null; rCT(guard);
+      if(fast){ fast = false; rearm(); }
+    }
+    function pump(){
+      while(rq && rq.length){
+        const a = rq[0];
+        if(a === 'gate'){ if(!pend) return; rq.shift(); endGate(true); continue; }
+        rq.shift();
+        const el = document.querySelectorAll(a.sel)[a.i];
+        if(!el){ finish(); return; }
+        hit(el);
+      }
+      finish();
+    }
+    bk.addEventListener('click', () => {
+      if(!log.length || rq) return;
+      const want = log.slice(0, -1), t = tabs()[curTab()];
+      unpause();
+      if(!t) return;
+      hit(t);                       // 問題の最初へ（ここで記録は空になる）
+      if(!want.length){ updBk(); return; }
+      rq = want; fast = true; rearm();
+      guard = rST(finish, 8000);    // 念のため：再現できなければ早送りをやめる
+      pump();
+    });
+    updBk();
+  });
+})();
+</script>
+<title>中2 p34 問4 乾湿計と湿度表〔天気〕</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* 1画面完結：問題 → 図とアニメ → タブ → 下の固定バーで「次へ」 */
+:root{
+  --bg:#eef3f6; --card:#ffffff; --ink:#17232d; --sub:#5a6b78; --line:#cdd8e0;
+  --btn:#17232d; --btnInk:#ffffff; --soft:#e3ebf0; --hl:#fff1c9;
+  --glass:#f4f9fc; --liq:#c2453b; --water:#bfe0f4; --gauze:#f3eee2; --air:#1d6fc0;
+  --row:#ffe3a3; --col:#cfe6fb; --grav:#d2453b; --ok:#2f8a5a; --blue:#1d6fc0; --heat:#e08a1e;
+  --f:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --glass:#1f2c35; --liq:#ff6b5f; --water:#1b3d57; --gauze:#3a3a30; --air:#5fb0ff;
+  --row:#5a4718; --col:#1c3d5c; --grav:#ff6b5f; --ok:#4fcf8c; --blue:#5fb0ff; --heat:#f2a54a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --glass:#1f2c35; --liq:#ff6b5f; --water:#1b3d57; --gauze:#3a3a30; --air:#5fb0ff;
+  --row:#5a4718; --col:#1c3d5c; --grav:#ff6b5f; --ok:#4fcf8c; --blue:#5fb0ff; --heat:#f2a54a; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);margin:0}
+body{color:var(--ink);font-family:var(--f);font-size:14px;line-height:1.5;
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+button{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;padding:5px 10px;font-weight:500}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:700}
+.prob{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14.5px;line-height:1.55}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cap{background:var(--hl);padding:5px 10px;font-size:13px;font-weight:700;height:48px;overflow:hidden;display:flex;align-items:center;line-height:1.4}
+.rb{font-size:11px;font-weight:500;color:var(--sub)}
+svg{display:block;width:100%;height:auto}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.tabs button{padding:4px 0;font-size:13px}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+.tabs button.done:not([aria-selected="true"])::after{content:"✓";font-size:10px;color:var(--ok);margin-left:1px}
+.ans{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:5px}
+.q{margin:0;font-size:14.5px;line-height:1.6}
+.q .no{font-weight:700;margin-right:4px}
+.reveal{display:flex;flex-direction:column;gap:2px}
+.reveal.wait{color:var(--sub);font-size:13px}
+.a{font-weight:700;font-size:15.5px}
+.a::before{content:"答え";font-size:11px;color:#fff;background:var(--grav);border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:2px;font-weight:700}
+.why{color:var(--sub);font-size:13px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.bar div{max-width:520px;margin:0 auto;display:flex;gap:8px}
+.bar button{padding:9px 0;font-size:14.5px}
+#play{flex:1}
+#next{flex:2}
+</style>
+
+<div class="wrap">
+  <div class="prob">図は乾湿計<span class="rb">（かんしつけい）</span>の2本の温度計A・Bの目もり、表は湿度表の一部である。次の問いに答えよ。</div>
+
+  <div class="stage">
+    <div class="cap" id="cap" aria-live="polite"></div>
+    <svg id="svg" viewBox="0 0 360 210" role="img" aria-label="乾湿計と湿度表の図"></svg>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ans">
+    <p class="q" id="q"></p>
+    <div id="rv"></div>
+  </div>
+</div>
+<div class="bar"><div>
+  <button id="play">▶ もう一度</button>
+  <button id="next" class="primary"></button>
+</div></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const svg = $('svg');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const R = t => `<span class="rb">（${t}）</span>`;
+const T = (x, y, s, o = '') => `<text x="${x}" y="${y}" ${o}>${s}</text>`;
+const sz = (n, c = 'var(--ink)', b = '') => `font-size="${n}" fill="${c}" ${b ? 'font-weight="700"' : ''}`;
+const mid = ' text-anchor="middle"', end = ' text-anchor="end"';
+const halo = 'stroke="var(--card)" stroke-width="3" paint-order="stroke"';
+function arrow(x1, y1, x2, y2, col, w = 2.2){
+  const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+  if(L < 2) return '';
+  const hl = Math.min(7, L * .6);
+  const p1 = [x2 - hl * Math.cos(a - .45), y2 - hl * Math.sin(a - .45)];
+  const p2 = [x2 - hl * Math.cos(a + .45), y2 - hl * Math.sin(a + .45)];
+  const ex = x2 - hl * .7 * Math.cos(a), ey = y2 - hl * .7 * Math.sin(a);
+  return `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>` +
+         `<polygon points="${x2},${y2} ${p1} ${p2}" fill="${col}"/>`;
+}
+let now = 0;
+
+// 図の読み（画像の目もり）：A 15℃、B 13℃ → 差 2.0℃ → 湿度 78%
+const TA = 15, TB = 13;
+const TBL = {15:[100,94,89,84,78], 14:[100,94,89,83,78], 13:[100,94,88,82,77], 12:[100,94,88,82,76]};
+const DIFF = ['0.0','0.5','1.0','1.5','2.0'];
+
+let S = {};
+let tab = 0, token = 0;
+const shown = new Set();
+function base(mode, o = {}){
+  S = Object.assign({mode, a:0, b:0, ptr:0, tick:0, row:0, col:0, cover:0, scan:-1, evap:0, warm:0, wet:0, rev:shown.has(tab) ? 1 : 0, which:''}, o);
+}
+
+// ---------- 温度計（拡大図）：x 中心、目もり 0〜20℃ ----------
+function therm(x, v, lab, k){
+  const y = t => k.y0 - t * k.u, top = y(20) - 8, bot = k.y0 + 6;
+  let g = T(x, top - 4, lab, sz(13, 'var(--ink)', 1) + mid);
+  g += `<rect x="${x - 7}" y="${top}" width="14" height="${bot - top}" fill="var(--glass)" stroke="var(--ink)" stroke-width="1.2"/>`;
+  g += `<rect x="${x - 6}" y="${y(v)}" width="12" height="${bot - y(v)}" fill="var(--liq)"/>`;
+  for(let t = 0; t <= 20; t++){
+    const big = t % 5 === 0, L = big ? 8 : 4;
+    g += `<line x1="${x - 7 - L}" y1="${y(t)}" x2="${x - 7}" y2="${y(t)}" stroke="var(--ink)" stroke-width="${big ? 1.3 : .8}"/>`;
+    g += `<line x1="${x + 7}" y1="${y(t)}" x2="${x + 7 + L}" y2="${y(t)}" stroke="var(--ink)" stroke-width="${big ? 1.3 : .8}"/>`;
+    if(t % 10 === 0) g += T(x - 17, y(t) + 4, t, sz(11, 'var(--ink)', 1) + end);
+  }
+  return g;
+}
+
+// ---------- (1) 目もりを読む ----------
+function drawRead(){
+  const k = {y0:186, u:7.6};
+  const y = t => k.y0 - t * k.u;
+  let g = therm(64, S.a, 'A', k) + therm(170, S.b, 'B', k);
+  // 1目もりの説明（右）
+  g += `<rect x="232" y="14" width="124" height="96" rx="8" fill="var(--card)" stroke="var(--line)"/>`;
+  g += T(294, 32, '目もりの読み方', sz(11, 'var(--sub)', 1) + mid);
+  const zy = 52;
+  g += `<line x1="246" y1="${zy}" x2="262" y2="${zy}" stroke="var(--ink)" stroke-width="1.6"/>` + T(268, zy + 4, '太い線 5℃ごと', sz(11, 'var(--ink)'));
+  if(S.tick){
+    g += `<g opacity="${S.tick}">`;
+    for(let i = 0; i < 5; i++) g += `<line x1="250" y1="${zy + 14 + i * 7}" x2="262" y2="${zy + 14 + i * 7}" stroke="var(--ink)" stroke-width=".9"/>`;
+    g += T(268, zy + 28, '細い線 1目もり', sz(11, 'var(--ink)')) + T(268, zy + 44, '＝ 1℃', sz(13, 'var(--grav)', 1)) + '</g>';
+  }
+  // 読みとり線
+  const ptr = (x, v, on) => {
+    if(!on) return '';
+    let s = `<g opacity="${on}"><line x1="${x - 24}" y1="${y(v)}" x2="${x + 24}" y2="${y(v)}" stroke="var(--blue)" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+    s += arrow(x + 50, y(v), x + 26, y(v), 'var(--blue)');
+    const txt = S.rev ? `${v}℃` : '？';
+    s += `<rect x="${x + 50}" y="${y(v) - 12}" width="40" height="22" rx="6" fill="${S.rev ? 'var(--grav)' : 'var(--hl)'}"/>`;
+    s += T(x + 70, y(v) + 4, txt, sz(13, S.rev ? '#fff' : 'var(--ink)', 1) + mid) + '</g>';
+    return s;
+  };
+  g += ptr(64, TA, S.which === 'A' ? S.ptr : 0) + ptr(170, TB, S.which === 'B' ? S.ptr : 0);
+  if(S.which === 'B' && S.ptr) g += `<g opacity="${S.ptr}">` + T(64, 204, '15℃', sz(11, 'var(--sub)', 1) + mid) + '</g>';
+  return g;
+}
+
+// ---------- (1) 乾球と湿球 ----------
+function drawEvap(){
+  const sy = t => 150 - t * 5.2;
+  let g = `<rect x="0" y="0" width="236" height="210" fill="var(--glass)"/>`;
+  const bulb = (x, v, lab, wet) => {
+    let s = T(x, 16, lab, sz(13, 'var(--ink)', 1) + mid);
+    s += `<rect x="${x - 5}" y="24" width="10" height="134" rx="5" fill="var(--card)" stroke="var(--ink)" stroke-width="1.2"/>`;
+    s += `<rect x="${x - 3}" y="${sy(v)}" width="6" height="${162 - sy(v)}" fill="var(--liq)"/>`;
+    s += `<circle cx="${x}" cy="164" r="9" fill="var(--liq)" stroke="var(--ink)" stroke-width="1.2"/>`;
+    for(let t = 0; t <= 20; t += 5) s += `<line x1="${x + 5}" y1="${sy(t)}" x2="${x + 10}" y2="${sy(t)}" stroke="var(--sub)"/>`;
+    if(wet){
+      s += `<rect x="${x - 12}" y="152" width="24" height="24" rx="8" fill="var(--gauze)" stroke="var(--sub)" stroke-width="1" opacity="${S.wet}"/>`;
+      s += `<path d="M${x - 3} 176 V194 M${x + 3} 176 V194" stroke="var(--sub)" stroke-width="1.5" opacity="${S.wet}"/>`;
+      s += `<rect x="${x - 22}" y="186" width="44" height="20" rx="3" fill="var(--water)" stroke="var(--sub)" opacity="${S.wet}"/>`;
+      s += T(x + 26, 200, '水', sz(11, 'var(--sub)') + ` opacity="${S.wet}"`);
+      s += T(x + 15, 172, '布', sz(11, 'var(--sub)') + ` opacity="${S.wet}"`);
+    }
+    s += `<rect x="${x + 14}" y="${sy(v) - 10}" width="38" height="20" rx="5" fill="var(--card)" stroke="var(--line)"/>`;
+    s += T(x + 33, sy(v) + 4, `${v.toFixed(0)}℃`, sz(12, 'var(--ink)', 1) + mid + ' style="font-variant-numeric:tabular-nums"');
+    return s;
+  };
+  const tw = 15 - 2 * S.evap;
+  g += bulb(56, 15, '', 0) + bulb(162, tw, '', 1);
+  // 蒸発の粒と熱
+  if(S.evap > .05 && S.wet > .5){
+    for(let i = 0; i < 8; i++){
+      const p = ((now * .45 + i / 8) % 1);
+      const x = 162 + (i % 2 ? 1 : -1) * (14 + p * 26) + Math.sin(now * 3 + i) * 3, yy = 158 - p * 60;
+      g += `<circle cx="${x}" cy="${yy}" r="3.2" fill="var(--air)" opacity="${(1 - p) * .85 * Math.min(1, S.evap * 2)}"/>`;
+    }
+    g += `<g opacity="${Math.min(1, S.evap * 2)}">` + arrow(150, 162, 128, 150, 'var(--heat)', 2.4) + T(124, 146, '熱', sz(12, 'var(--heat)', 1) + end + ' ' + halo) + '</g>';
+  }
+  // 右の説明
+  g += `<rect x="244" y="14" width="112" height="182" rx="8" fill="var(--card)" stroke="var(--line)"/>`;
+  g += `<circle cx="258" cy="36" r="5" fill="var(--air)"/>` + T(268, 40, '蒸発した水', sz(11, 'var(--ink)'));
+  g += arrow(252, 60, 266, 60, 'var(--heat)') + T(270, 64, '熱が出ていく', sz(11, 'var(--ink)'));
+  if(S.warm){
+    g += `<g opacity="${S.warm}">`;
+    g += T(254, 96, '布でつつんだ球', sz(11, 'var(--ink)', 1)) + T(254, 112, '→ 冷えて低い示度', sz(11, 'var(--blue)', 1));
+    g += T(254, 140, 'そのままの球', sz(11, 'var(--ink)', 1)) + T(254, 156, '→ 気温そのもの', sz(11, 'var(--grav)', 1));
+    g += T(254, 184, '左の図とくらべよう', sz(11, 'var(--sub)')) + '</g>';
+  }
+  return g;
+}
+
+// ---------- (2)(3) 湿度表 ----------
+function drawTable(){
+  const k = {y0:178, u:7.2};
+  let g = therm(36, S.a, 'A', k) + therm(96, S.b, 'B', k);
+  g += T(36, 204, `${S.a.toFixed(0)}℃`, sz(11, 'var(--ink)', 1) + mid) + T(96, 204, `${(Math.round(S.b * 2) / 2).toFixed(1).replace('.0', '')}℃`, sz(11, 'var(--ink)', 1) + mid);
+  // 表
+  const x0 = 128, c0 = 34, cw = 38.8, y0 = 30, rh = 26;
+  const cx = i => x0 + c0 + cw * i + cw / 2;
+  const rows = [15, 14, 13, 12];
+  const tr = y0 + rh * 2;               // データ行のはじまり
+  if(S.row) g += `<rect x="${x0}" y="${tr}" width="${c0 + cw * 5}" height="${rh}" fill="var(--row)" opacity="${S.row}"/>`;
+  if(S.col) g += `<rect x="${x0 + c0 + cw * 4}" y="${y0 + rh}" width="${cw}" height="${rh * 5}" fill="var(--col)" opacity="${S.col}"/>`;
+  if(S.scan >= 0){
+    const i = Math.round(S.scan);
+    g += `<rect x="${x0 + c0 + cw * i + 2}" y="${tr + 2}" width="${cw - 4}" height="${rh - 4}" rx="4" fill="none" stroke="var(--grav)" stroke-width="2.2"/>`;
+  }
+  g += `<rect x="${x0}" y="${y0}" width="${c0 + cw * 5}" height="${rh * 6}" fill="none" stroke="var(--ink)" stroke-width="1.3"/>`;
+  g += `<line x1="${x0 + c0}" y1="${y0}" x2="${x0 + c0}" y2="${y0 + rh * 6}" stroke="var(--ink)"/>`;
+  g += `<line x1="${x0}" y1="${tr}" x2="${x0 + c0 + cw * 5}" y2="${tr}" stroke="var(--ink)"/>`;
+  g += T(x0 + c0 / 2, y0 + 18, '乾球', sz(11, 'var(--ink)', 1) + mid) + T(x0 + c0 / 2, y0 + rh + 17, '[℃]', sz(11, 'var(--ink)') + mid);
+  g += T(x0 + c0 + cw * 2.5, y0 + 18, '乾球と湿球の差 [℃]', sz(11, 'var(--ink)', 1) + mid);
+  DIFF.forEach((d, i) => g += T(cx(i), y0 + rh + 17, d, sz(11, 'var(--ink)') + mid));
+  rows.forEach((r, j) => {
+    const yy = tr + rh * j + 17;
+    g += T(x0 + c0 / 2, yy, r, sz(11.5, 'var(--ink)', 1) + mid);
+    TBL[r].forEach((v, i) => g += T(cx(i), yy, v, sz(11.5, 'var(--ink)') + mid));
+  });
+  // 交わるところ
+  if(S.cover){
+    const bx = x0 + c0 + cw * 4 + 3, by = tr + 3;
+    if(S.rev){
+      g += `<rect x="${bx}" y="${by}" width="${cw - 6}" height="${rh - 6}" rx="4" fill="var(--grav)"/>` + T(cx(4), tr + 17, '78', sz(12.5, '#fff', 1) + mid);
+    } else {
+      g += `<rect x="${bx}" y="${by}" width="${cw - 6}" height="${rh - 6}" rx="4" fill="var(--hl)" stroke="var(--grav)" stroke-width="1.6" opacity="${S.cover}"/>` + T(cx(4), tr + 17, '？', sz(12.5, 'var(--ink)', 1) + mid + ` opacity="${S.cover}"`);
+    }
+  }
+  return g;
+}
+
+function draw(){
+  now = performance.now() / 1000;
+  svg.innerHTML = ({read:drawRead, evap:drawEvap, table:drawTable})[S.mode]();
+}
+(function loop(){ if(S.mode) draw(); requestAnimationFrame(loop); })();
+
+// ---------- アニメの部品 ----------
+const cap = t => { $('cap').innerHTML = `<span>${t}</span>`; };
+const wait = (ms, tk) => new Promise((res, rej) => setTimeout(() => tk === token ? res() : rej(0), reduce ? 0 : ms));
+function tw(to, ms, tk){
+  const from = {}; for(const k in to) from[k] = S[k];
+  return new Promise((res, rej) => {
+    if(reduce){ Object.assign(S, to); return res(); }
+    const t0 = performance.now();
+    const step = t => {
+      if(tk !== token) return rej(0);
+      const p = Math.min(1, (t - t0) / ms), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      for(const k in to) S[k] = from[k] + (to[k] - from[k]) * e;
+      if(p < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+const Bl = s => `<span style="color:var(--blue)">${s}</span>`;
+const Rd = s => `<span style="color:var(--grav)">${s}</span>`;
+
+// ---------- 問題 ----------
+const Q = [
+  { t:'(1)A', q:'Aの温度計の示度<span class="rb">（しど）</span>は何℃か。',
+    a:'15℃', w:'10 の目もりから細い目もりを 5 つ上。太い線 1 本分（5℃）上なので 15℃。',
+    async run(tk){
+      base('read');
+      cap('温度計の液が上がっていく……');
+      await tw({a:TA, b:TB}, 2200, tk);
+      cap('太い線は 5℃ごと。間の細い線は何℃ずつ？');
+      await tw({tick:1}, 600, tk);
+      await wait(2200, tk);
+      S.which = 'A';
+      await tw({ptr:1}, 600, tk);
+      cap(`${Bl('A')}の液の先は、10 の目もりから何目もり上？`);
+    }},
+  { t:'(1)B', q:'Bの温度計の示度は何℃か。',
+    a:'13℃', w:'10 の目もりから細い目もりを 3 つ上なので 13℃。',
+    async run(tk){
+      base('read', {a:TA, tick:1});
+      cap('Bの液も上がっていく……');
+      await tw({b:TB}, 2000, tk);
+      S.which = 'B';
+      await tw({ptr:1}, 600, tk);
+      cap(`${Bl('B')}の液の先は、10 の目もりから何目もり上？ 1目もり 1℃`);
+    }},
+  { t:'(1)乾球', q:'乾球<span class="rb">（かんきゅう）</span>の示度を示しているのは、A・Bのどちらか。',
+    a:'A', w:'Bは湿球<span class="rb">（しっきゅう）</span>。ぬれた布から水が蒸発するとき熱をうばうので、乾球より示度が低くなる。示度が高いAが乾球。',
+    async run(tk){
+      base('evap', {wet:0});
+      cap('乾湿計には温度計が 2 本。はじめはどちらも気温と同じ');
+      await wait(2000, tk);
+      await tw({wet:1}, 700, tk);
+      cap(`片方の球は、水にひたした${Bl('布')}でつつんである`);
+      await wait(1800, tk);
+      cap(`布の水が${Bl('蒸発')}${R('じょうはつ')}するとき、球から${Rd('熱')}をうばっていく`);
+      await tw({evap:1}, 3000, tk);
+      await tw({warm:1}, 600, tk);
+      cap('だから布の球は示度が低くなる。乾球はA・Bのどっち？');
+    }},
+  { t:'(2)', q:'(1)の結果と湿度表から、このときの湿度を求めよ。',
+    a:'78%', w:'乾球 15℃ の行と、差 15−13＝2.0℃ の列が交わるところを読む。',
+    async run(tk){
+      base('table', {a:TA, b:TB, cover:1});
+      cap('湿度表は、乾球の示度と「乾球と湿球の差」の 2 つで読む');
+      await wait(2200, tk);
+      cap(`① 乾球の示度 ${Rd('15℃')} の行を選ぶ`);
+      await tw({row:1}, 700, tk);
+      await wait(1600, tk);
+      cap(`② 差は 15 − 13 ＝ ${Bl('2.0℃')}。その列を選ぶ`);
+      await tw({col:1}, 700, tk);
+      await wait(1600, tk);
+      cap('③ 行と列が交わるところの数が湿度。何 %？');
+    }},
+  { t:'(3)', q:'乾球と湿球の示度の差が大きくなるにつれて、湿度の値はどうなるか。',
+    a:'小さくなる（低くなる）', w:'空気がかわいているほど湿球の水がさかんに蒸発して冷え、差が大きくなる。だから差が大きいほど湿度は低い。',
+    async run(tk){
+      base('table', {a:TA, b:TA, row:1, scan:0});
+      cap('乾球 15℃ のとき、湿球も 15℃（差 0）だと……');
+      await wait(1800, tk);
+      cap('空気がかわいてくると、湿球の水がよく蒸発して示度が下がる');
+      await tw({b:TA - 2, scan:4}, 5200, tk);
+      cap(`差が 0.0 → 2.0 と大きくなると、表の数は${Rd('どうなっていく')}？`);
+    }},
+];
+
+// ---------- 画面 ----------
+function play(){
+  token++;
+  Q[tab].run(token).catch(() => {});
+}
+function render(){
+  $('tabs').innerHTML = Q.map((x, i) =>
+    `<button role="tab" aria-selected="${i === tab}" class="${shown.has(i) ? 'done' : ''}" data-i="${i}">${x.t}</button>`).join('');
+  const x = Q[tab];
+  $('q').innerHTML = `<span class="no">${x.t}</span>${x.q}`;
+  if(shown.has(tab)){
+    $('rv').className = 'reveal';
+    $('rv').innerHTML = `<span class="a">${x.a}</span><span class="why">${x.w}</span>`;
+    $('next').textContent = tab < Q.length - 1 ? `次の問題 ${Q[tab + 1].t} へ ▶` : '(1)A にもどる';
+  } else {
+    $('rv').className = 'reveal wait';
+    $('rv').textContent = 'アニメを見て考えよう。「次へ」で答えが出ます。';
+    $('next').textContent = '次へ（答えを見る）';
+  }
+}
+$('next').onclick = () => {
+  if(!shown.has(tab)){ shown.add(tab); S.rev = 1; render(); }
+  else go((tab + 1) % Q.length);
+};
+// 問題を開くたびに答えをかくす（「次へ」を押すまで出ない）
+function go(i){
+  tab = i; shown.delete(i);
+  render(); play();
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) go(+b.dataset.i); });
+$('play').onclick = play;
+
+// 解答欄の高さを「いちばん長い答え」に合わせて固定する
+function fixAnsHeight(){
+  const box = document.querySelector('.ans'), keep = new Set(shown), t0 = tab;
+  box.style.minHeight = '';
+  let h = 0;
+  Q.forEach((_, i) => { tab = i; shown.add(i); render(); h = Math.max(h, box.offsetHeight); });
+  shown.clear(); keep.forEach(i => shown.add(i)); tab = t0; render();
+  box.style.minHeight = h + 'px';
+}
+addEventListener('resize', fixAnsHeight);
+document.fonts && document.fonts.ready.then(fixAnsHeight);
+
+render(); fixAnsHeight();
+base('read');
+cap('タブを選ぶと、その問題の場面が動きます');
+setTimeout(play, 900);
+})();
+</script>
+<!-- autofit: 画面サイズに合わせて全体を拡大（スマホは今まで通り、タブレットは画面いっぱい） -->
+<script>
+(() => {
+  const root = document.documentElement;
+  const MIN_W = 600;   // これより狭い画面（スマホ）は拡大しない
+  const BASE_W = 360;  // 拡大後も、ページの横幅はこれ以上を保つ
+  const overflows = () => {
+    const y = scrollY;
+    scrollTo(0, 1e6);
+    const o = scrollY > 1;
+    scrollTo(0, y);
+    return o;
+  };
+  function fit(){
+    const W = innerWidth, H = innerHeight;
+    root.style.zoom = '';
+    if(W < MIN_W || !('zoom' in root.style)) return;
+    let lo = 1, hi = Math.max(1, W / BASE_W);
+    root.style.zoom = hi;
+    if(!overflows()) return;
+    for(let i = 0; i < 9; i++){
+      const m = (lo + hi) / 2;
+      root.style.zoom = m;
+      if(overflows()) hi = m; else lo = m;
+    }
+    root.style.zoom = Math.max(1, lo * 0.95);
+    scrollTo(0, 0);
+  }
+  let raf = 0;
+  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTimeout(fit, 0)); };
+  addEventListener('resize', later);
+  addEventListener('orientationchange', later);
+  fit();
+  document.fonts && document.fonts.ready.then(later);
+  setTimeout(later, 400);
+})();
+</script>
+
+</body></html>

@@ -1,0 +1,675 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!-- stepper: 説明文が切り替わる所でアニメを止め「次へ」で進める＋止める／戻る／最初にもどる -->
+<script>
+(() => {
+  const RN = performance.now.bind(performance), rRAF = window.requestAnimationFrame.bind(window);
+  const rST = window.setTimeout.bind(window), rCT = window.clearTimeout.bind(window);
+  let off = 0, warp = 0, pausedAt = null, seq = 1e7, fast = false;
+  const vnow = () => (pausedAt === null ? RN() : pausedAt) - off + warp;
+  performance.now = vnow;
+  // 早送り中（「戻る」で途中まで再現するとき）は、描画の1コマを待たずに次々と進める（1コマ＝50ms）
+  const rCAF = window.cancelAnimationFrame.bind(window), fq = new Map(), mc = new MessageChannel();
+  let fqOn = false;
+  const flush = () => {
+    fqOn = false;
+    const list = [...fq.values()]; fq.clear();
+    if(fast && pausedAt === null){ warp += 50; const t = vnow(); list.forEach(cb => cb(t)); }
+    else list.forEach(cb => rRAF(() => cb(vnow())));
+  };
+  mc.port1.onmessage = flush;
+  window.requestAnimationFrame = cb => {
+    if(fast){ const id = ++seq; fq.set(id, cb); if(!fqOn){ fqOn = true; mc.port2.postMessage(0); } return id; }
+    return rRAF(() => cb(vnow()));
+  };
+  window.cancelAnimationFrame = id => { if(fq.has(id)) fq.delete(id); else rCAF(id); };
+  const timers = new Map();
+  window.setTimeout = (fn, ms, ...a) => {
+    const id = ++seq, t = {h:null, due: vnow() + (+ms || 0)};
+    t.arm = () => {
+      if(pausedAt !== null){ t.h = null; return; }
+      t.h = rST(() => {
+        t.h = null;
+        if(pausedAt !== null) return t.arm();
+        if(vnow() < t.due - 1){
+          if(!fast) return t.arm();
+          let min = Infinity; timers.forEach(o => { if(o.due < min) min = o.due; });
+          if(t.due > min + 0.5) return t.arm();
+          warp += t.due - vnow();
+        }
+        timers.delete(id);
+        typeof fn === 'function' ? fn(...a) : (0, eval)(fn);
+      }, fast ? 0 : Math.max(0, t.due - vnow()));
+    };
+    timers.set(id, t); t.arm(); return id;
+  };
+  window.clearTimeout = id => { const t = timers.get(id); if(t){ if(t.h) rCT(t.h); timers.delete(id); } else rCT(id); };
+  const rearm = () => timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } t.arm(); });
+  const anims = () => document.getAnimations ? document.getAnimations() : [];
+  const why = new Set();
+  function hold(k){ why.add(k); if(pausedAt !== null) return; pausedAt = RN();
+    timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } }); anims().forEach(a => { try{ a.pause(); }catch(e){} }); }
+  function release(k){ why.delete(k); if(why.size || pausedAt === null) return;
+    off += RN() - pausedAt; pausedAt = null; timers.forEach(t => t.arm());
+    anims().forEach(a => { try{ if(a.playState === 'paused') a.play(); }catch(e){} }); }
+  addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const capEl = $('capT') || $('cap') || document.querySelector('.cap');
+    const playBtn = $('play') || $('replay');
+    let next = $('next'), ownNext = false;
+    if(!capEl || !playBtn) return;
+    const st = document.createElement('style');
+    st.textContent = '#play,#replay,#bk,#pz,#gnext{flex:none;padding-left:10px!important;padding-right:10px!important;white-space:nowrap}#bk:disabled{opacity:.4}#gnext[hidden]{display:none!important}.gated{animation:gp 1.2s ease-in-out infinite}@keyframes gp{50%{opacity:.75}}@media (prefers-reduced-motion:reduce){.gated{animation:none}}@media (max-width:480px){#play,#replay,#bk,#pz{padding-left:7px!important;padding-right:7px!important;font-size:13px!important}#next,#gnext{font-size:13px!important;padding-left:6px!important;padding-right:6px!important;letter-spacing:0!important}}';
+    document.head.appendChild(st);
+    playBtn.textContent = '最初にもどる';
+    const bk = document.createElement('button'); bk.id = 'bk'; bk.type = 'button'; bk.textContent = '戻る'; playBtn.after(bk);
+    const pz = document.createElement('button'); pz.id = 'pz'; pz.type = 'button'; bk.after(pz);
+    if(!next){ next = document.createElement('button'); next.id = 'gnext'; next.type = 'button'; next.className = 'primary'; next.hidden = true; next.textContent = '次へ ▶'; pz.after(next); ownNext = true; }
+    let userPause = false;
+    const showPz = () => { pz.textContent = userPause ? '▶ 再開' : '⏸ 止める'; pz.setAttribute('aria-pressed', userPause); };
+    showPz();
+    const unpause = () => { if(userPause){ userPause = false; release('user'); showPz(); } };
+    pz.addEventListener('click', () => { userPause = !userPause; userPause ? hold('user') : release('user'); showPz(); });
+
+    // この問題を開いてからの「進んだ操作」の記録（'gate'＝説明のつづき、それ以外＝押したボタン）
+    let log = [];
+    const updBk = () => { bk.disabled = !log.length; };
+    const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+    const curTab = () => tabs().findIndex(b => b.getAttribute('aria-selected') === 'true');
+    const locOf = el => {
+      const sel = el.id ? '#' + el.id : el.dataset && el.dataset.s != null ? `[data-s="${el.dataset.s}"]`
+        : el.classList.contains('node') ? '.node' : el.tagName.toLowerCase();
+      return {sel, i: [...document.querySelectorAll(sel)].indexOf(el)};
+    };
+    const hit = el => el && el.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window}));
+
+    let shownHTML = capEl.innerHTML, shownTxt = capEl.textContent.trim(), pend = null, savedLabel = '', userAct = false;
+    const GL = '次へ ▶（つづき）';
+    const obs = new MutationObserver(() => {
+      const txt = capEl.textContent.trim();
+      if(txt === shownTxt) return;
+      if(userAct || !shownTxt || !txt || txt.startsWith(shownTxt)){ shownHTML = capEl.innerHTML; shownTxt = txt; return; }
+      pend = {html:capEl.innerHTML, txt};
+      capEl.innerHTML = shownHTML; obs.takeRecords();
+      hold('gate');
+      if(ownNext) next.hidden = false;
+      else if(next.textContent !== GL){ savedLabel = next.textContent; next.textContent = GL; }
+      next.classList.add('gated');
+      if(rq) pump();
+    });
+    obs.observe(capEl, {childList:true, subtree:true, characterData:true});
+    function endGate(show){
+      if(!pend) return;
+      if(show){ capEl.innerHTML = pend.html; shownHTML = pend.html; shownTxt = pend.txt; obs.takeRecords(); log.push('gate'); updBk(); }
+      pend = null; next.classList.remove('gated');
+      if(ownNext) next.hidden = true; else if(next.textContent === GL) next.textContent = savedLabel;
+      release('gate');
+    }
+    const ctl = e => e.target.closest && e.target.closest('button,input,select,[role="button"],[role="tab"],.node');
+    document.addEventListener('click', e => {
+      const c = ctl(e); if(!c || c === pz || c === bk) return;
+      if(c === next && pend){ e.preventDefault(); e.stopImmediatePropagation(); unpause(); endGate(true); return; }
+      if(c === playBtn){
+        // 「最初にもどる」＝いま開いている問題を最初から（問題を開いた直後の状態へ）
+        const t = tabs()[curTab()];
+        if(t){ e.preventDefault(); e.stopImmediatePropagation(); hit(t); return; }
+      }
+      endGate(false); unpause();
+      userAct = true; rST(() => { userAct = false; }, 0);
+      if(c.getAttribute('role') === 'tab'){ log = []; updBk(); return; }
+      if(c.matches('input,select')) return;
+      const before = curTab();
+      log.push(locOf(c)); updBk();
+      rST(() => { if(curTab() !== before){ log = []; updBk(); } }, 0);
+    }, true);
+    ['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => {
+      if(e.target === pz || e.target === bk) return;
+      if(t === 'input'){ endGate(false); unpause(); }
+      userAct = true; rST(() => { userAct = false; }, 0);
+    }, true));
+
+    // 「戻る」＝この問題を最初からやり直し、1つ前の所まで早送りで再現する
+    let rq = null, guard = 0;
+    function finish(){
+      rq = null; rCT(guard);
+      if(fast){ fast = false; rearm(); }
+    }
+    function pump(){
+      while(rq && rq.length){
+        const a = rq[0];
+        if(a === 'gate'){ if(!pend) return; rq.shift(); endGate(true); continue; }
+        rq.shift();
+        const el = document.querySelectorAll(a.sel)[a.i];
+        if(!el){ finish(); return; }
+        hit(el);
+      }
+      finish();
+    }
+    bk.addEventListener('click', () => {
+      if(!log.length || rq) return;
+      const want = log.slice(0, -1), t = tabs()[curTab()];
+      unpause();
+      if(!t) return;
+      hit(t);                       // 問題の最初へ（ここで記録は空になる）
+      if(!want.length){ updBk(); return; }
+      rq = want; fast = true; rearm();
+      guard = rST(finish, 8000);    // 念のため：再現できなければ早送りをやめる
+      pump();
+    });
+    updBk();
+  });
+})();
+</script>
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>中2 p33 問2 吸盤と大気圧〔天気〕</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* 1画面完結：問題 → 図とアニメ → (1)〜(3)⑦タブ → 下の固定バーで「次へ」 */
+:root{
+  --bg:#eef3f6; --card:#ffffff; --ink:#17232d; --sub:#5a6b78; --line:#cdd8e0;
+  --btn:#17232d; --btnInk:#ffffff; --soft:#e3ebf0; --hl:#fff1c9;
+  --glass:#f4f9fc; --stand:#b9c4cc; --lead:#2b2f33; --sky:#e6f2fb; --mt:#9fb79a; --mtE:#6f8a6a;
+  --bag:#e0782a; --cup:#c2453b; --air:#1d6fc0;
+  --grav:#d2453b; --press:#8a4fc4; --area:#e08a1e; --ok:#2f8a5a; --blue:#1d6fc0;
+  --f:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --glass:#1f2c35; --stand:#4b5964; --lead:#0b0f12; --sky:#14273a; --mt:#3f5a3c; --mtE:#7f9c78;
+  --bag:#f2954a; --cup:#ff6b5f; --air:#5fb0ff;
+  --grav:#ff6b5f; --press:#c08cff; --area:#f2a54a; --ok:#4fcf8c; --blue:#5fb0ff; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --glass:#1f2c35; --stand:#4b5964; --lead:#0b0f12; --sky:#14273a; --mt:#3f5a3c; --mtE:#7f9c78;
+  --bag:#f2954a; --cup:#ff6b5f; --air:#5fb0ff;
+  --grav:#ff6b5f; --press:#c08cff; --area:#f2a54a; --ok:#4fcf8c; --blue:#5fb0ff; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);margin:0}
+body{color:var(--ink);font-family:var(--f);font-size:14px;line-height:1.5;
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+button{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;padding:5px 10px;font-weight:500}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:700}
+.prob{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14.5px;line-height:1.55}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cap{background:var(--hl);padding:5px 10px;font-size:13px;font-weight:700;height:48px;overflow:hidden;display:flex;align-items:center;line-height:1.4}
+.rb{font-size:11px;font-weight:500;color:var(--sub)}
+svg{display:block;width:100%;height:auto}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.tabs button{padding:4px 0;font-size:13.5px}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+.tabs button.done:not([aria-selected="true"])::after{content:"✓";font-size:10px;color:var(--ok);margin-left:1px}
+.ans{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:5px}
+.q{margin:0;font-size:14.5px;line-height:1.6}
+.q .no{font-weight:700;margin-right:4px}
+.q .blank{background:var(--hl);border-radius:4px;padding:0 2px;font-weight:700;color:var(--grav)}
+.q u{text-decoration:none;border-bottom:1.5px solid var(--ok);font-weight:700}
+.reveal{display:flex;flex-direction:column;gap:2px}
+.reveal.wait{color:var(--sub);font-size:13px}
+.a{font-weight:700;font-size:15.5px}
+.a::before{content:"答え";font-size:11px;color:#fff;background:var(--grav);border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:2px;font-weight:700}
+.why{color:var(--sub);font-size:13px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.bar div{max-width:520px;margin:0 auto;display:flex;gap:8px}
+.bar button{padding:9px 0;font-size:14.5px}
+#play{flex:1}
+#next{flex:2}
+</style>
+</head><body>
+<div class="wrap">
+  <div class="prob">吸盤<span class="rb">（きゅうばん）</span>がかべにはりつくしくみを調べた。図2：ペットボトルにポンプで空気を入れ、電子てんびんではかった。図3：菓子袋<span class="rb">（かしぶくろ）</span>を高い山の頂上付近に持って行った。</div>
+
+  <div class="stage">
+    <div class="cap" id="cap" aria-live="polite"></div>
+    <svg id="svg" viewBox="0 0 360 210" role="img" aria-label="吸盤・ペットボトル・菓子袋の実験の図"></svg>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ans">
+    <p class="q" id="q"></p>
+    <div id="rv"></div>
+  </div>
+</div>
+<div class="bar"><div>
+  <button id="play">▶ もう一度</button>
+  <button id="next" class="primary"></button>
+</div></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const svg = $('svg');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const R = t => `<span class="rb">（${t}）</span>`;
+const T = (x, y, s, o = '') => `<text x="${x}" y="${y}" ${o}>${s}</text>`;
+const sz = (n, c = 'var(--ink)', b = '') => `font-size="${n}" fill="${c}" ${b ? 'font-weight="700"' : ''}`;
+const halo = 'stroke="var(--card)" stroke-width="3" paint-order="stroke"';
+function arrow(x1, y1, x2, y2, col, w = 2.4){
+  const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+  if(L < 2) return '';
+  const hl = Math.min(7, L * .6);
+  const p1 = [x2 - hl * Math.cos(a - .45), y2 - hl * Math.sin(a - .45)];
+  const p2 = [x2 - hl * Math.cos(a + .45), y2 - hl * Math.sin(a + .45)];
+  const ex = x2 - hl * .7 * Math.cos(a), ey = y2 - hl * .7 * Math.sin(a);
+  return `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>` +
+         `<polygon points="${x2},${y2} ${p1} ${p2}" fill="${col}"/>`;
+}
+const tag = (x, y, s, bg, w) => `<rect x="${x - w / 2}" y="${y - 12}" width="${w}" height="17" rx="4" fill="${bg}"/>` + T(x, y + 1, s, 'font-size="11.5" font-weight="700" text-anchor="middle" fill="#fff"');
+
+// 決まった乱数（毎回同じ位置に空気のつぶを置く）
+function rng(seed){ return () => (seed = seed * 16807 % 2147483647) / 2147483647; }
+function pts(n, seed, x0, x1, y0, y1){
+  const r = rng(seed), a = [];
+  for(let i = 0; i < n; i++) a.push([x0 + (x1 - x0) * r(), y0 + (y1 - y0) * r(), r()]);
+  return a;
+}
+let now = 0;
+const J = (i, a = 1.4) => reduce ? [0, 0] : [a * Math.sin(now * 2.3 + i * 1.7), a * Math.cos(now * 2.9 + i * 2.3)];
+const dot = (x, y, i, r = 2, op = .75) => { const [dx, dy] = J(i); return `<circle cx="${(x + dx).toFixed(1)}" cy="${(y + dy).toFixed(1)}" r="${r}" fill="var(--air)" opacity="${op}"/>`; };
+
+let S = {};
+function base(mode, o = {}){
+  S = Object.assign({mode, fill:0, pump:0, diff:0, h:0, dots:1, arr:0, off:0, flat:0, out:1, mk:0, alt:0, grav:0, num:0}, o);
+}
+
+// ---------- 図2：ペットボトルと電子てんびん ----------
+const BP = pts(50, 11, 161, 199, 72, 160);
+function drawBottle(){
+  let g = `<rect x="10" y="196" width="340" height="10" fill="var(--soft)"/>`;
+  g += `<rect x="118" y="166" width="124" height="30" rx="5" fill="var(--stand)" stroke="var(--ink)" stroke-width="1"/>`;
+  g += `<rect x="130" y="161" width="100" height="6" rx="2" fill="var(--sub)"/>`;
+  g += `<rect x="150" y="173" width="60" height="18" rx="3" fill="#161b20"/>`;
+  g += T(180, 187, Math.round(542 + 5 * S.fill), 'font-size="14" font-weight="700" text-anchor="middle" fill="#7cf29a" style="font-variant-numeric:tabular-nums"');
+  g += T(214, 187, 'g', sz(11, 'var(--ink)', 1));
+  g += `<path d="M156 161 V82 Q156 68 169 62 V46 H191 V62 Q204 68 204 82 V161 Z" fill="var(--glass)" stroke="var(--sub)" stroke-width="1.3"/>`;
+  const n = Math.round(14 + 34 * S.fill);
+  for(let i = 0; i < n; i++){ const p = BP[i]; g += dot(p[0], p[1], i, 1.9); }
+  g += `<rect x="166" y="36" width="28" height="11" rx="2" fill="var(--sub)"/>`;
+  g += `<ellipse cx="180" cy="22" rx="${17 * (1 - .22 * S.pump)}" ry="${14 * (1 - .32 * S.pump)}" fill="var(--lead)"/>`;
+  if(S.pump > .1) g += `<g opacity="${S.pump}">` + arrow(180, 30, 180, 70, 'var(--air)', 2.6) + '</g>';
+  g += T(98, 18, 'ポンプ', sz(11.5, 'var(--ink)', 1)) + `<line x1="136" y1="15" x2="160" y2="20" stroke="var(--sub)"/>`;
+  g += T(16, 60, '空気を入れる', sz(12, 'var(--air)', 1)) + arrow(30, 68, 30, 100, 'var(--air)', 2);
+  g += T(16, 118, '点＝空気のつぶ', sz(11, 'var(--sub)'));
+  g += T(250, 120, 'はじめ', sz(11, 'var(--sub)')) + T(250, 136, '542 g', sz(13, 'var(--ink)', 1));
+  if(S.diff) g += `<g opacity="${S.diff}">` + tag(300, 182, '＋5 g', 'var(--area)', 50) + '</g>';
+  return g;
+}
+
+// ---------- 図3：山と菓子袋 ----------
+const MP = pts(260, 23, 2, 204, 4, 200);
+const ZP = pts(70, 37, 218, 350, 30, 182);
+const IP = pts(14, 41, -.38, .38, -.34, .34);
+const dens = y => .08 + .92 * Math.pow(y / 200, 1.6);
+function drawMount(){
+  let g = `<rect x="0" y="0" width="206" height="210" fill="var(--sky)"/>`;
+  g += `<polygon points="0,200 40,152 95,32 150,118 206,200" fill="var(--mt)" stroke="var(--mtE)" stroke-width="1.2"/>`;
+  g += `<rect x="0" y="200" width="206" height="10" fill="var(--mtE)"/>`;
+  if(S.dots) MP.forEach((p, i) => { if(p[2] < dens(p[1])) g += dot(p[0], p[1], i, 1.6, .55 * S.dots); });
+  const h = S.h, y = 190 - 150 * h, x = 95 * (210 - y) / 178 + 4, k = 1 + .45 * h;
+  g += `<rect x="${x}" y="${y - 10 * k}" width="${16 * k}" height="${10 * k}" rx="2" fill="var(--bag)" stroke="var(--ink)" stroke-width=".8"/>`;
+  g += T(150, 196, 'ふもと', sz(11, 'var(--ink)', 1) + ' ' + halo);
+  g += T(104, 26, '山頂付近', sz(11, 'var(--ink)', 1) + ' ' + halo);
+  // 拡大図
+  g += `<rect x="212" y="4" width="144" height="200" rx="8" fill="var(--card)" stroke="var(--line)"/>`;
+  g += T(284, 20, '袋のまわりを拡大', sz(11, 'var(--sub)') + ' text-anchor="middle"');
+  const cx = 284, cy = 104, w = 62 + 34 * h, hh = 38 + 34 * h;
+  const out = Math.round(ZP.length * (1 - .7 * h));
+  for(let i = 0; i < out; i++){
+    const p = ZP[i];
+    if(Math.abs(p[0] - cx) < w / 2 + 6 && Math.abs(p[1] - cy) < hh / 2 + 10) continue;
+    g += dot(p[0], p[1], i, 2);
+  }
+  g += `<rect x="${cx - w / 2}" y="${cy - hh / 2}" width="${w}" height="${hh}" rx="10" fill="var(--bag)" fill-opacity=".18" stroke="var(--bag)" stroke-width="2"/>`;
+  g += `<rect x="${cx - w / 2 + 4}" y="${cy - hh / 2 - 5}" width="${w - 8}" height="6" rx="1" fill="var(--bag)"/>`;
+  g += `<rect x="${cx - w / 2 + 4}" y="${cy + hh / 2 - 1}" width="${w - 8}" height="6" rx="1" fill="var(--bag)"/>`;
+  IP.forEach((p, i) => g += dot(cx + p[0] * w, cy + p[1] * hh, i + 50, 2));
+  if(S.arr){
+    const po = 22 * (1 - .55 * h), pi = 18 * (1 - .15 * h), t = cy - hh / 2, b = cy + hh / 2, l = cx - w / 2, r = cx + w / 2;
+    let a = '';
+    a += arrow(cx, t - 7 - po, cx, t - 7, 'var(--press)', 2.6) + arrow(cx, b + 7 + po, cx, b + 7, 'var(--press)', 2.6);
+    a += arrow(l - 3 - po, cy, l - 3, cy, 'var(--press)', 2.6) + arrow(r + 3 + po, cy, r + 3, cy, 'var(--press)', 2.6);
+    const v = Math.min(pi, hh / 2 - 4);
+    a += arrow(cx, cy - 2, cx, cy - 2 - v, 'var(--blue)', 2.6) + arrow(cx, cy + 2, cx, cy + 2 + v, 'var(--blue)', 2.6);
+    a += arrow(cx - 4, cy, cx - 4 - pi, cy, 'var(--blue)', 2.6) + arrow(cx + 4, cy, cx + 4 + pi, cy, 'var(--blue)', 2.6);
+    g += `<g opacity="${S.arr}">${a}` + T(220, 196, '紫：外から', sz(11, 'var(--press)', 1)) + T(288, 196, '青：中から', sz(11, 'var(--blue)', 1)) + '</g>';
+  }
+  return g;
+}
+
+// ---------- 吸盤（ローカル座標：かべの面が x=0、右へふくらむ） ----------
+const CIP = pts(9, 53, .15, .8, -28, 28);
+function cup(d, inside, arr){
+  let g = `<path d="M0 -40 Q${2 * d} 0 0 40 Z" fill="var(--cup)" fill-opacity=".1"/>`;
+  CIP.slice(0, inside).forEach((p, i) => {
+    const t = (p[1] + 40) / 80, xm = 4 * d * t * (1 - t);
+    g += dot(p[0] * xm, p[1], i + 80, 1.8);
+  });
+  g += `<path d="M0 -40 Q${2 * d} 0 0 40" fill="none" stroke="var(--cup)" stroke-width="5" stroke-linecap="round"/>`;
+  g += `<rect x="${d - 2}" y="-6" width="28" height="12" rx="3" fill="var(--cup)"/>`;
+  g += `<rect x="${d + 22}" y="-12" width="10" height="24" rx="3" fill="var(--sub)"/>`;
+  if(arr){
+    let a = '';
+    [.14, .32, .5, .68, .86].forEach(t => {
+      const x = 4 * d * t * (1 - t), y = -40 + 80 * t, tx = 4 * d * (1 - 2 * t), ty = 80, L = Math.hypot(tx, ty);
+      const nx = ty / L, ny = -tx / L;
+      if(t === .5) return;
+      a += arrow(x + nx * 26, y + ny * 26, x + nx * 5, y + ny * 5, 'var(--press)', 2.4);
+    });
+    a += arrow(d + 62, 0, d + 35, 0, 'var(--press)', 2.4);
+    g += `<g opacity="${arr}">${a}</g>`;
+  }
+  return g;
+}
+const SP = pts(80, 61, 54, 354, 8, 202);
+function drawSucker(){
+  let g = `<rect x="0" y="0" width="46" height="210" fill="var(--stand)"/>`;
+  for(let y = -20; y < 210; y += 14) g += `<line x1="0" y1="${y + 20}" x2="46" y2="${y}" stroke="var(--sub)" stroke-width=".7" opacity=".6"/>`;
+  g += `<line x1="46" y1="0" x2="46" y2="210" stroke="var(--ink)" stroke-width="1.4"/>`;
+  g += T(8, 200, 'かべ', sz(12, 'var(--ink)', 1) + ' ' + halo);
+  const d = 26 * (1 - .8 * S.flat), x0 = 48 + S.off;
+  SP.forEach((p, i) => {
+    if(p[0] < x0 + d + 46 && Math.abs(p[1] - 105) < 48) return;
+    g += dot(p[0], p[1], i, 2);
+  });
+  g += `<g transform="translate(${x0} 105)">` + cup(d, Math.round(9 * (1 - S.out)), S.arr) + '</g>';
+  if(S.out > .05 && S.out < .95){
+    g += arrow(x0 + 6, 60, x0 + 22, 46, 'var(--air)', 1.8) + arrow(x0 + 6, 150, x0 + 22, 164, 'var(--air)', 1.8);
+  }
+  if(S.off < 2 && S.out > .95) g += T(x0 + 4, 158, 'すき間はほぼ空っぽ', sz(11, 'var(--sub)') + ' ' + halo);
+  return g;
+}
+
+// ---------- 天井・かべ・床の吸盤 ----------
+const RP = pts(90, 71, 20, 350, 20, 190);
+function drawRoom(){
+  let g = `<rect x="0" y="0" width="360" height="14" fill="var(--stand)"/><rect x="0" y="0" width="14" height="210" fill="var(--stand)"/><rect x="0" y="196" width="360" height="14" fill="var(--stand)"/>`;
+  g += `<path d="M14 210 V14 H360 M14 196 H360" fill="none" stroke="var(--ink)" stroke-width="1.2"/>`;
+  const C = [[150, 14, 90, '天井'], [14, 112, 0, 'かべ'], [290, 196, -90, '床']];
+  RP.forEach((p, i) => {
+    if(C.some(c => Math.hypot(p[0] - c[0], p[1] - c[1]) < 46)) return;
+    g += dot(p[0], p[1], i, 2);
+  });
+  C.forEach(c => g += `<g transform="translate(${c[0]} ${c[1]}) rotate(${c[2]}) scale(.72)">` + cup(24, 0, S.arr) + '</g>');
+  g += T(196, 11, '天井', sz(11, 'var(--ink)', 1)) + T(18, 190, 'かべ', sz(11, 'var(--ink)', 1) + ' ' + halo) + T(228, 207, '床', sz(11, 'var(--ink)', 1));
+  return g;
+}
+
+// ---------- 空気の層 ----------
+const CP = pts(240, 83, 54, 170, 10, 194);
+const yAlt = a => 194 - a / 6000 * 168;
+const P = a => 1013 * Math.exp(-a / 8000);
+function drawColumn(){
+  let g = `<rect x="52" y="6" width="120" height="190" fill="var(--sky)"/>`;
+  g += `<rect x="20" y="194" width="170" height="14" fill="var(--mt)"/>`;
+  g += `<polygon points="104,194 150,104 196,194" fill="var(--mt)" opacity=".55"/>`;
+  CP.forEach((p, i) => {
+    if(p[2] > Math.exp(-(194 - p[1]) / 70)) return;
+    g += dot(p[0], p[1], i, 1.8, .7);
+    if(S.grav && i % 3 === 0){ const [dx, dy] = J(i); g += `<g opacity="${S.grav}">` + arrow(p[0] + dx, p[1] + dy + 2, p[0] + dx, p[1] + dy + 10, 'var(--grav)', 1.4) + '</g>'; }
+  });
+  g += T(56, 20, '空気の層（はるか上空まで）', sz(11, 'var(--sub)') + ' ' + halo);
+  [[0, 'ふもと'], [3800, '山頂']].forEach(([a, s]) => g += `<line x1="46" y1="${yAlt(a)}" x2="52" y2="${yAlt(a)}" stroke="var(--ink)"/>` + T(44, yAlt(a) + 4, s, sz(11, 'var(--ink)') + ' text-anchor="end"'));
+  if(S.mk){
+    const y = yAlt(S.alt), p = P(S.alt);
+    g += `<g opacity="${S.mk}"><rect x="80" y="8" width="50" height="${y - 12}" fill="var(--area)" fill-opacity=".14" stroke="var(--area)" stroke-dasharray="4 3"/>`;
+    g += `<rect x="78" y="${y - 4}" width="54" height="6" rx="2" fill="var(--area)"/>`;
+    g += T(105, 36, 'この上の', sz(11, 'var(--area)', 1) + ' text-anchor="middle" ' + halo) + T(105, 50, '空気', sz(11, 'var(--area)', 1) + ' text-anchor="middle" ' + halo);
+    g += arrow(105, y - 6 - 34 * p / 1013, 105, y - 6, 'var(--press)', 3);
+    // メーター
+    g += T(204, 64, '板がおされる強さ', sz(12, 'var(--press)', 1));
+    g += `<rect x="204" y="72" width="146" height="14" rx="3" fill="var(--soft)"/><rect x="204" y="72" width="${146 * p / 1013}" height="14" rx="3" fill="var(--press)"/>`;
+    g += T(204, 156, '板の上にある空気が', sz(11, 'var(--sub)')) + T(204, 171, 'すべてのしかかっている', sz(11, 'var(--sub)'));
+  }
+  return g;
+}
+
+function draw(){
+  now = performance.now() / 1000;
+  svg.innerHTML = ({bottle:drawBottle, mount:drawMount, sucker:drawSucker, room:drawRoom, column:drawColumn})[S.mode]();
+}
+(function loop(){ if(S.mode) draw(); requestAnimationFrame(loop); })();
+
+// ---------- アニメの部品 ----------
+const cap = t => { $('cap').innerHTML = `<span>${t}</span>`; };
+const wait = (ms, tk) => new Promise((res, rej) => setTimeout(() => tk === token ? res() : rej(0), reduce ? 0 : ms));
+function tw(to, ms, tk){
+  const from = {}; for(const k in to) from[k] = S[k];
+  return new Promise((res, rej) => {
+    if(reduce){ Object.assign(S, to); return res(); }
+    const t0 = performance.now();
+    const step = t => {
+      if(tk !== token) return rej(0);
+      const p = Math.min(1, (t - t0) / ms), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      for(const k in to) S[k] = from[k] + (to[k] - from[k]) * e;
+      if(p < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+const Pp = s => `<span style="color:var(--press)">${s}</span>`;
+const Bl = s => `<span style="color:var(--blue)">${s}</span>`;
+const Or = s => `<span style="color:var(--area)">${s}</span>`;
+
+// ---------- 穴うめの文 ----------
+let tab = 0, token = 0;
+const shown = new Set(), seen = new Set();
+const W = {a1:'うすくなり', a2:'小さく', b1:'空気', b2:'おす', b3:'大気圧', b4:'重力', b5:'大きく', b6:'小さく', b7:'あらゆる'};
+const NUM = k => '①②③④⑤⑥⑦'[+k[1] - 1];
+const bl = k => Q[tab].k === k ? `<span class="blank">（${NUM(k)}）</span>` : seen.has(k) ? `<u>${W[k]}</u>` : `（${NUM(k)}）`;
+const rf = k => seen.has(k) ? `<u>${W[k]}</u>` : NUM(k);
+const S2 = () => `高い山の頂上付近では、袋のまわりの空気が${bl('a1')}、袋の内より外の圧力の方が${bl('a2')}なるため、袋がふくらんだ。`;
+const S3a = () => `吸盤がはりつくのは、かべの方に向かって${bl('b1')}が吸盤を${bl('b2')}力がはたらくから。`;
+const S3c = () => `${rf('b3')}は${rf('b1')}にはたらく${bl('b4')}によって生じるので、上にある${rf('b1')}が多いほど${bl('b5')}なり、高度が高いほど${bl('b6')}なる。`;
+
+// ---------- 問題 ----------
+const Q = [
+  { t:'(1)', q:() => '図2で、空気を入れると表示が 542 g から 547 g になった。このことから、どのようなことがいえるか。',
+    a:'空気には質量（重さ）がある。', w:'入れたのは空気だけなのに 5 g ふえた。ふえた分は、入れた空気の質量<span class="rb">（しつりょう）</span>。',
+    async run(tk){
+      base('bottle');
+      cap('ペットボトルにポンプをつけて、電子てんびんにのせる。表示は 542 g');
+      await wait(2000, tk);
+      cap('ポンプをおして、空気をどんどん入れていくと……');
+      for(let i = 0; i < 5; i++){
+        await tw({pump:1, fill:(i + .5) / 5}, 260, tk);
+        await tw({pump:0, fill:(i + 1) / 5}, 260, tk);
+      }
+      cap(`表示は ${Or('547 g')} に。入れたのは、目に見えない空気だけ`);
+      await tw({diff:1}, 600, tk);
+      await wait(1800, tk);
+      cap('5 g ふえたことから、空気についてどんなことがわかる？');
+    }},
+  { t:'(2)①', k:'a1', q:S2,
+    a:'うすくなり', w:'高い所ほど、上にのっている空気が少ないので、空気のつぶの間が広い（空気がうすい）。',
+    async run(tk){
+      base('mount', {dots:0});
+      cap('菓子袋を、ふもとから山頂付近へ持って行く');
+      await wait(1200, tk);
+      await tw({dots:1}, 700, tk);
+      cap('青い点は空気のつぶ。高さによるちがいを見よう');
+      await wait(1600, tk);
+      await tw({h:1}, 3200, tk);
+      cap('ふもとと山頂付近で、つぶとつぶの間かくをくらべよう');
+    }},
+  { t:'(2)②', k:'a2', q:S2,
+    a:'小さく', w:'袋の中の空気はふもとのまま。外の空気がおす力のほうが弱くなるので、中からおし広げられてふくらむ。',
+    async run(tk){
+      base('mount', {arr:1});
+      cap(`${Pp('紫')}は外の空気が袋をおす力、${Bl('青')}は中の空気がおし返す力`);
+      await wait(2400, tk);
+      cap('山頂付近へ持って行くと……');
+      await tw({h:1}, 3200, tk);
+      cap(`${Pp('外から')}と${Bl('中から')}、どちらの矢印が長い？ → 袋がふくらむ`);
+    }},
+  { t:'(3)①', k:'b1', q:S3a,
+    a:'空気', w:'吸盤とかべの間の空気はおし出されて、ほとんどない。外側の空気だけが吸盤をおしている。',
+    async run(tk){
+      base('sucker', {off:120, out:0});
+      cap('吸盤をかべにおしつける');
+      await tw({off:0}, 900, tk);
+      await tw({flat:1, out:1}, 800, tk);
+      cap('吸盤とかべのすき間にあったつぶが、外へおし出される');
+      await wait(1200, tk);
+      await tw({flat:0}, 700, tk);
+      cap('手をはなしても吸盤はついたまま。外側は、目に見えないつぶでいっぱい');
+      await wait(2200, tk);
+      await tw({arr:1}, 700, tk);
+      cap('吸盤を外側からおしているものは何？');
+    }},
+  { t:'(3)②', k:'b2', q:S3a,
+    a:'おす', w:'外の空気が吸盤をかべにおしつけている。すき間には空気がほとんどないので、おし返す力がなく、はがれない。',
+    async run(tk){
+      base('sucker');
+      cap('まわりの空気のつぶが、吸盤に次々とぶつかっている');
+      await wait(1800, tk);
+      await tw({arr:1}, 700, tk);
+      cap(`${Pp('紫の矢印')}が、吸盤にはたらく力。吸盤はかべの方へどうされている？`);
+    }},
+  { t:'(3)③', k:'b3', q:() => `これは、吸盤のまわりの${rf('b1')}による圧力であり、この圧力を${bl('b3')}と呼んでいる。`,
+    a:`大気圧${R('たいきあつ')}`, w:'まわりの空気による圧力。天気予報では「気圧」とよぶ。',
+    async run(tk){
+      base('column');
+      cap('地上は、はるか上空まで重なった空気の層の、いちばん底にある');
+      await wait(2200, tk);
+      await tw({mk:1}, 700, tk);
+      cap(`地上の板は、${Or('上にある空気')}全体からおされている`);
+      await wait(2200, tk);
+      cap('このように、まわりの空気による圧力を何という？');
+    }},
+  { t:'(3)④', k:'b4', q:S3c,
+    a:`重力${R('じゅうりょく')}`, w:'地球が空気を引く力。その力で空気の重さがのしかかり、大気圧が生まれる。',
+    async run(tk){
+      base('column', {mk:1});
+      cap('(1)で見たように、空気にも質量がある');
+      await wait(1800, tk);
+      await tw({grav:1}, 700, tk);
+      cap(`${'<span style="color:var(--grav)">赤い矢印</span>'}：地球が空気のつぶを下へ引く力。この力を何という？`);
+    }},
+  { t:'(3)⑤', k:'b5', q:S3c,
+    a:'大きく', w:'上にのっている空気が多いほど、その重さが大きいので、大気圧も大きい。',
+    async run(tk){
+      base('column', {mk:1, alt:5600});
+      cap(`板の上にある空気の量と、${Pp('おされる強さ')}をくらべよう`);
+      await wait(1600, tk);
+      await tw({alt:0}, 3200, tk);
+      cap(`${Or('上にある空気')}が多くなるにつれて、メーターはどうなった？`);
+    }},
+  { t:'(3)⑥', k:'b6', q:S3c,
+    a:'小さく', w:'高い所ほど、上にある空気が少ないので大気圧は小さい。山頂で菓子袋がふくらむのも、このため。',
+    async run(tk){
+      base('column', {mk:1, num:1});
+      cap('ふもとから、高い山の山頂まで上がっていくと……');
+      await wait(1600, tk);
+      await tw({alt:3800}, 3200, tk);
+      cap(`高い所ほど${Or('上にある空気')}が少ない。メーターはどうなった？`);
+    }},
+  { t:'(3)⑦', k:'b7', q:() => `${rf('b3')}は、下向きだけでなく${bl('b7')}方向にはたらくため、吸盤は天井などにもはりつく。`,
+    a:'あらゆる', w:'空気のつぶは四方八方からぶつかるので、大気圧は上・下・横、どの向きからも物をおす。',
+    async run(tk){
+      base('room');
+      cap('吸盤は、天井にも、かべにも、床にもはりつく');
+      await wait(2000, tk);
+      await tw({arr:1}, 800, tk);
+      cap(`${Pp('紫の矢印')}の向きに注目。空気がおす向きは下向きだけ？`);
+    }},
+];
+
+// ---------- 画面 ----------
+function play(){
+  token++;
+  Q[tab].run(token).catch(() => {});
+}
+function render(){
+  $('tabs').innerHTML = Q.map((x, i) =>
+    `<button role="tab" aria-selected="${i === tab}" class="${shown.has(i) ? 'done' : ''}" data-i="${i}">${x.t}</button>`).join('');
+  const x = Q[tab];
+  $('q').innerHTML = `<span class="no">${x.t}</span>${x.q()}`;
+  if(shown.has(tab)){
+    $('rv').className = 'reveal';
+    $('rv').innerHTML = `<span class="a">${x.a}</span><span class="why">${x.w}</span>`;
+    $('next').textContent = tab < Q.length - 1 ? `次の問題 ${Q[tab + 1].t} へ ▶` : '(1) にもどる';
+  } else {
+    $('rv').className = 'reveal wait';
+    $('rv').textContent = 'アニメを見て考えよう。「次へ」で答えが出ます。';
+    $('next').textContent = '次へ（答えを見る）';
+  }
+}
+$('next').onclick = () => {
+  if(!shown.has(tab)){ shown.add(tab); if(Q[tab].k) seen.add(Q[tab].k); render(); }
+  else go((tab + 1) % Q.length);
+};
+// 問題を開くたびに答えをかくす（「次へ」を押すまで出ない）
+function go(i){
+  tab = i; shown.delete(i);
+  render(); play();
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) go(+b.dataset.i); });
+$('play').onclick = play;
+
+// 解答欄の高さを「いちばん長い問いと答え」に合わせて固定する
+function fixAnsHeight(){
+  const box = document.querySelector('.ans'), keep = new Set(shown), keepSeen = new Set(seen), t0 = tab;
+  box.style.minHeight = '';
+  Object.keys(W).forEach(k => seen.add(k));
+  let h = 0;
+  Q.forEach((_, i) => { tab = i; shown.add(i); render(); h = Math.max(h, box.offsetHeight); });
+  shown.clear(); keep.forEach(i => shown.add(i));
+  seen.clear(); keepSeen.forEach(k => seen.add(k));
+  tab = t0; render();
+  box.style.minHeight = h + 'px';
+}
+addEventListener('resize', fixAnsHeight);
+document.fonts && document.fonts.ready.then(fixAnsHeight);
+
+render(); fixAnsHeight();
+base('bottle');
+cap('(1)〜(3)⑦を選ぶと、その問題の場面が動きます');
+setTimeout(play, 900);
+})();
+</script>
+<!-- autofit: 画面サイズに合わせて全体を拡大（スマホは今まで通り、タブレットは画面いっぱい） -->
+<script>
+(() => {
+  const root = document.documentElement;
+  const MIN_W = 600;   // これより狭い画面（スマホ）は拡大しない
+  const BASE_W = 360;  // 拡大後も、ページの横幅はこれ以上を保つ
+  const overflows = () => {
+    const y = scrollY;
+    scrollTo(0, 1e6);
+    const o = scrollY > 1;
+    scrollTo(0, y);
+    return o;
+  };
+  function fit(){
+    const W = innerWidth, H = innerHeight;
+    root.style.zoom = '';
+    if(W < MIN_W || !('zoom' in root.style)) return;
+    let lo = 1, hi = Math.max(1, W / BASE_W);
+    root.style.zoom = hi;
+    if(!overflows()) return;
+    for(let i = 0; i < 9; i++){
+      const m = (lo + hi) / 2;
+      root.style.zoom = m;
+      if(overflows()) hi = m; else lo = m;
+    }
+    root.style.zoom = Math.max(1, lo * 0.95);
+    scrollTo(0, 0);
+  }
+  let raf = 0;
+  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTimeout(fit, 0)); };
+  addEventListener('resize', later);
+  addEventListener('orientationchange', later);
+  fit();
+  document.fonts && document.fonts.ready.then(later);
+  setTimeout(later, 400);
+})();
+</script>
+</body></html>
+
+</body></html>
