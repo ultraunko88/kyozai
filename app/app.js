@@ -168,7 +168,8 @@ function render() {
   const q = $('q').value.trim().toLowerCase();
   const words = q.split(/\s+/).filter(Boolean);
   const match = (it) => words.every((w) => (it.title + ' ' + (it.desc || '')).toLowerCase().includes(w));
-  const cats = catalog.categories.filter((c) => catalog.items.some((i) => i.category === c.id));
+  const count = (id) => catalog.items.filter((i) => i.category === id).length;
+  const cats = catalog.categories.filter((c) => c.always || count(c.id));
   if (pref.cat !== 'all' && !cats.some((c) => c.id === pref.cat)) pref.cat = 'all';
 
   // 分類のボタン
@@ -179,11 +180,26 @@ function render() {
     b.onclick = () => { pref.cat = id; save(LS_PREF, pref); render(); };
     nav.appendChild(b);
   };
-  catBtn('all', 'すべて', catalog.items.length);
-  for (const c of cats) catBtn(c.id, (c.icon ? c.icon + ' ' : '') + c.title, catalog.items.filter((i) => i.category === c.id).length);
+  catBtn('all', '🏠 はじめ', catalog.items.length);
+  for (const c of cats) catBtn(c.id, (c.icon ? c.icon + ' ' : '') + c.title, count(c.id));
 
   // 教材の一覧
   const list = $('list'); list.textContent = '';
+  // はじめの画面：分類の大きなボタン
+  if (pref.cat === 'all' && !words.length) {
+    const tiles = document.createElement('div'); tiles.className = 'tiles';
+    for (const c of cats) {
+      const b = document.createElement('button'); b.className = 'tile';
+      const i = document.createElement('span'); i.className = 'ti'; i.textContent = c.icon || '📁';
+      const t = document.createElement('span'); t.className = 'tt'; t.textContent = c.title;
+      const n = document.createElement('span'); n.className = 'tn'; n.textContent = count(c.id) ? count(c.id) + '件' : 'じゅんび中';
+      b.append(i, t, n);
+      b.onclick = () => { pref.cat = c.id; save(LS_PREF, pref); render(); scrollTo(0, 0); };
+      tiles.appendChild(b);
+    }
+    list.appendChild(tiles);
+    return;
+  }
   let shown = 0;
   for (const c of cats) {
     if (pref.cat !== 'all' && pref.cat !== c.id) continue;
@@ -197,7 +213,7 @@ function render() {
     for (const it of items) grid.appendChild(card(it));
     sec.append(h, grid); list.appendChild(sec);
   }
-  if (!shown) list.innerHTML = '<p class="empty">見つかりませんでした。</p>';
+  if (!shown) list.innerHTML = words.length ? '<p class="empty">見つかりませんでした。</p>' : '<p class="empty">この分類の教材は、まだありません。</p>';
 }
 
 function card(it) {
