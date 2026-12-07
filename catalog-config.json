@@ -72,13 +72,6 @@
       "category": "quiz",
       "entry": "social-quiz.html",
       "order": 2
-    },
-    {
-      "id": "plant-quiz",
-      "title": "ミドリの植物クイズ",
-      "category": "quiz",
-      "entry": "plant-quiz.html",
-      "order": 3
     }
   ]
 }
