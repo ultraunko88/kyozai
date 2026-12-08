@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>中2 p30 問3 ∠a＋∠b＝180°の説明〔角〕</title>
+<title>中2 p31 問3 ℓ//m、m//nならばℓ//nの説明〔角〕</title>
 
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
@@ -36,7 +36,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1
 svg{display:block;width:100%;max-width:520px;height:auto;margin:0 auto}
 .side{display:flex;flex-direction:column;gap:14px;min-width:0}
 .lead{font-size:13px;color:var(--muted);margin:0 0 6px;line-height:1.6}
-.text{margin:0;line-height:2.15;font-size:17px}
+.text{margin:0;line-height:2.15;font-size:16px}
 .text .katex{font-size:1.02em}
 .box{display:inline-block;min-width:3em;min-height:1.5em;border:1.5px solid var(--muted);border-radius:3px;text-align:center;padding:0 .3em;vertical-align:middle;line-height:1.45;margin:0 .1em;font-weight:700;transition:background .3s}
 .box.target{border-color:var(--c2);border-width:2px;background:var(--target);animation:glow 1s ease-in-out infinite}
@@ -48,7 +48,6 @@ svg{display:block;width:100%;max-width:520px;height:auto;margin:0 auto}
 .tag{display:inline-block;font-size:13px;font-weight:700;padding:1px 10px;border-radius:99px;color:var(--paper);background:var(--muted);margin-right:6px;vertical-align:middle}
 .steptitle{font-size:17px;font-weight:700;vertical-align:middle}
 .expl{margin:6px 0 0}
-.eq .row{display:block}.eq .row.later{opacity:0;transition:opacity .5s}.eq .row.later.on{opacity:1}
 .eq{font-size:clamp(19px,4.8vw,23px);line-height:1.6;padding:4px 0 0;white-space:nowrap;overflow-x:auto;overflow-y:hidden}
 .mk{background:var(--hl);border-radius:4px;padding:0 .15em}
 .expl b.c1{color:var(--c1)} .expl b.c2{color:var(--c2)} .expl b.c3{color:var(--c3)} .expl b.c4{color:var(--c4)}
@@ -71,14 +70,14 @@ button:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
   .parts button{padding:4px 2px;font-size:13px}
   .main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:6px}
   .main>.card,.side,.side>.card{width:100%;min-width:0}
-  .textcard{order:-1;padding:6px 10px;flex:none;max-height:46vh;overflow-y:auto}
+  .textcard{order:-1;padding:6px 10px;flex:none;max-height:31vh;overflow-y:auto}
   .figcard{flex:1 1 0;min-height:120px;display:flex;flex-direction:column;padding:2px}
   #fig{flex:1;min-height:0;height:100%;width:100%;max-width:none}
   .side{flex:none;gap:6px;display:contents}
   .stagecard{padding:7px 10px;flex:none}
-  #stage{height:clamp(112px,21vh,140px);overflow-y:auto}
+  #stage{height:clamp(104px,19vh,132px);overflow-y:auto}
   .lead{font-size:13px;margin:0 0 2px;line-height:1.5}
-  .text{font-size:15px;line-height:1.95}
+  .text{font-size:13.5px;line-height:1.95}
   .box{min-width:2.6em;min-height:1.4em;line-height:1.35}
   .tag{font-size:11.5px;padding:0 8px}
   .steptitle{font-size:14.5px}
@@ -90,6 +89,9 @@ button:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
   .prog,.dots{display:none}
 }
 
+.text .box{min-width:2.6em}
+.ln{display:block;white-space:nowrap}
+@media (max-width:760px){.textcard{max-height:44vh}.text{font-size:12.5px;line-height:1.85}.text .box{min-width:2.3em;padding:0 .2em}}
 
 /* land-fit */@media (orientation:landscape) and (min-width:700px) and (max-height:900px){.main svg,.fig svg,#graph svg,.graph svg{max-height:calc(100vh - 140px);width:auto;max-width:100%;margin-left:auto;margin-right:auto;display:block}}
 
@@ -97,11 +99,9 @@ button:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
 </style></head><body>
 
 <div class="wrap">
-  
-
   <div class="main">
     <div class="card figcard">
-      <svg id="fig" viewBox="30 4 360 250" role="img" aria-label="平行な2直線ℓ、mと斜めの直線、角a・b・cの図"></svg>
+      <svg id="fig" viewBox="0 0 400 276" role="img" aria-label="3本の直線ℓ、m、nに1本の直線が交わる図"></svg>
     </div>
     <div class="side">
       <div class="card textcard" id="textcard">
@@ -126,99 +126,81 @@ button:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
 <script>
 (function(){
 const R=String.raw;
-const M=tex=>katex.renderToString(tex,{trust:true,strict:false,throwOnError:false});
-const x=M('x'), l=M(R`\ell`), m=M('m');
-const AX=M(R`\angle x`);
+const M=tex=>katex.renderToString(tex,{trust:true,output:"html",strict:false,throwOnError:false});
 const B=k=>`<span class="box" data-k="${k}"></span>`;
-const MK=t=>R`\htmlClass{mk}{${t}}`;
+const PA=(p,q)=>M(R`${p}\mathbin{/\mkern-6mu/}${q}`);
+const V=s=>M(R`\angle ${s}`);
+const ll=M(R`\ell`), mm=M('m'), nn=M('n');
 
 /* ---- 問題文 ---- */
-const A=k=>M(R`\angle ${k}`);
-const LEAD=`下の図で、${M(R`\ell\parallel m`)} ならば、${M(R`\angle a+\angle b=180^\circ`)} であることを次のように説明した。□にあてはまることばや数、記号を書き入れなさい。`;
-const TEXT={
- 1:`(説明)　${M(R`\ell\parallel m`)} より<br>${B('e1')}は等しいから、${M(R`\angle a={}`)}${B('e2')}<br>また、一直線の角は${B('e3')}°だから<br>${M(R`\angle b+\angle c={}`)}${B('e4')}°<br>よって、${M(R`\angle a+\angle b=180^\circ`)}`
-};
-const ANS={e1:'同位角',e2:A('c'),e3:'180',e4:'180'};
+const LEAD=`下の図で、角の関係を使って、${PA(R`\ell`,'m')}、${PA('m','n')} ならば ${PA(R`\ell`,'n')} であることを説明しなさい。`;
+const TEXT={1:`<span class="ln">${PA(R`\ell`,'m')} より、${B('r1')}は等しいから ${V('a')}＝${B('e1')}…①</span>`
+ +`<span class="ln">${PA('m','n')} より、${B('r2')}は等しいから ${V('b')}＝${B('e2')}…②</span>`
+ +`<span class="ln">①、②より ${V('a')}＝${B('e3')}</span>`
+ +`<span class="ln">${B('r3')}が等しいから ${B('c1')}</span>`};
+const ANS={r1:'同位角',e1:V('b'),r2:'同位角',e2:V('c'),e3:V('c'),r3:'同位角',c1:PA(R`\ell`,'n')};
 
-/* ---- 図 ---- */
-const NS='http://www.w3.org/2000/svg', svg=document.getElementById('fig');
+/* ---- 図のどうぐ ---- */
+const svg=document.getElementById('fig');
 const D=Math.PI/180, dir=a=>({x:Math.cos(a*D),y:Math.sin(a*D)});
 const f1=v=>v.toFixed(1);
 const C={1:'var(--c1)',2:'var(--c2)',3:'var(--c3)',4:'var(--c4)',k:'var(--ink)',mu:'var(--muted)'};
 const E=(t,a,b)=>{const u=Math.min(1,Math.max(0,(t-a)/(b-a)));return u*u*(3-2*u);};
 const add=(P,a,r)=>{const d=dir(a);return {x:P.x+r*d.x,y:P.y+r*d.y};};
+const at=(P,a,y)=>{const d=dir(a),t=(y-P.y)/d.y;return {x:P.x+t*d.x,y};};
 function sectorD(P,a1,d,r){const p=dir(a1),q=dir(a1+d);
   return `M${f1(P.x)} ${f1(P.y)}L${f1(P.x+r*p.x)} ${f1(P.y+r*p.y)}A${r} ${r} 0 ${d>180?1:0} 1 ${f1(P.x+r*q.x)} ${f1(P.y+r*q.y)}Z`;}
+function arcD(P,a1,d,r){const p=dir(a1),q=dir(a1+d);return `M${f1(P.x+r*p.x)} ${f1(P.y+r*p.y)}A${r} ${r} 0 ${d>180?1:0} 1 ${f1(P.x+r*q.x)} ${f1(P.y+r*q.y)}`;}
 function txt(x,y,s,o){o=o||{};
   return `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${o.an||'middle'}" font-size="${o.size||14}" font-weight="${o.bold?700:400}" fill="${o.c||C.k}" opacity="${o.op==null?1:o.op}" ${o.it?'font-family="Times New Roman,serif" font-style="italic"':''} stroke="var(--paper)" stroke-width="3" paint-order="stroke">${s}</text>`;}
-const IX='<tspan font-family="Times New Roman,serif" font-style="italic">x</tspan>';
+function chev(P,c,op){return `<path d="M-5 -5L2 0L-5 5" transform="translate(${f1(P.x)} ${f1(P.y)})" fill="none" stroke="${c}" stroke-width="2.2" opacity="${op}"/>`;}
 
-const PA={x:250,y:70}, PB={x:250-120/Math.tan(60*D),y:190};
-const FIG={
- 1:{lines:[[{x:40,y:70},0,[0,340],'ℓ'],[{x:40,y:190},0,[0,340],'m'],[PA,120,[72,200]]],
-    para:[{x:340,y:70},{x:340,y:190}],
-    given:[{P:PA,a1:120,d:60,lab:'a',r:24,it:1},{P:PB,a1:180,d:120,lab:'b',r:20,it:1},{P:PB,a1:120,d:60,lab:'c',r:24,it:1}]}
-};
-function chev(P,op){return `<path d="M-5 -5L2 0L-5 5" transform="translate(${f1(P.x)} ${f1(P.y)})" fill="none" stroke="var(--ink)" stroke-width="2" opacity="${op}"/>`;}
-function arcD(P,a1,d,r){const p=dir(a1),q=dir(a1+d);return `M${f1(P.x+r*p.x)} ${f1(P.y+r*p.y)}A${r} ${r} 0 ${d>180?1:0} 1 ${f1(P.x+r*q.x)} ${f1(P.y+r*q.y)}`;}
+/* ---- 図 ---- */
+const T0={x:290,y:44}, SA=-60;
+const LN={l:{y:44,name:'ℓ'},m:{y:116,name:'m'},n:{y:216,name:'n'}};
+const Pa=at(T0,SA,LN.l.y), Pb=at(T0,SA,LN.m.y), Pc=at(T0,SA,LN.n.y);
+const ANG={a:{P:Pa,n:'a'},b:{P:Pb,n:'b'},c:{P:Pc,n:'c'}};
+const sec=k=>({P:ANG[k].P,a1:120,d:60,r:30});
 
-function render(part,s){
-  const F=FIG[part];let h='';
-  // ぬる角
-  (s.hls||[]).forEach(o=>{h+=`<path d="${sectorD(o.P,o.a1,o.d,o.r||30)}" fill="${o.c}" fill-opacity="${.4*o.op}" stroke="${o.c}" stroke-width="2" stroke-opacity="${o.op}" ${o.dash?'stroke-dasharray="4 3"':''}/>`;
-    if(o.lab)h+=txt(add(o.P,o.a1+o.d/2,(o.r||30)+(o.lr||14)).x,add(o.P,o.a1+o.d/2,(o.r||30)+(o.lr||14)).y+5,o.lab,{c:o.c,bold:1,size:15,op:o.op});});
-  // 半円
-  (s.semis||[]).forEach(o=>{h+=`<path d="${arcD(o.P,o.a,180,o.r)}" fill="none" stroke="${o.c}" stroke-width="2.5" stroke-dasharray="5 4" opacity="${o.op}"/>`;
-    const b=add(o.P,o.a+90,o.r+14);h+=txt(b.x,b.y+5,'180°',{c:o.c,bold:1,size:15,op:o.op});});
-  // Zの形
-  (s.z||[]).forEach(o=>{if(o.p<=0)return;const pts=o.pts;let L=0;for(let i=1;i<pts.length;i++)L+=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);
-    h+=`<polyline points="${pts.map(q=>f1(q.x)+','+f1(q.y)).join(' ')}" fill="none" stroke="${o.c}" stroke-width="7" stroke-opacity=".5" stroke-linecap="butt" stroke-linejoin="round" stroke-dasharray="${f1(L*o.p)} ${f1(L+10)}"/>`;});
-  // 直線
-  F.lines.forEach(([P,a,[u,d],name])=>{const p=dir(a);
-    h+=`<line x1="${f1(P.x-u*p.x)}" y1="${f1(P.y-u*p.y)}" x2="${f1(P.x+d*p.x)}" y2="${f1(P.y+d*p.y)}" stroke="var(--ink)" stroke-width="1.8"/>`;
-    if(name)h+=txt(P.x-14,P.y+6,name,{it:1,size:18});});
-  (F.para||[]).forEach(P=>h+=chev(P,1));
-  (F.right||[]).forEach(o=>{const p=dir(o.a),q=dir(o.a+90),r=12,P=o.P;
-    h+=`<path d="M${f1(P.x+r*p.x)} ${f1(P.y+r*p.y)}L${f1(P.x+r*p.x+r*q.x)} ${f1(P.y+r*p.y+r*q.y)}L${f1(P.x+r*q.x)} ${f1(P.y+r*q.y)}" fill="none" stroke="var(--ink)" stroke-width="1.4"/>`;});
-  // 問題の角の印
-  F.given.forEach(g=>{h+=`<path d="${arcD(g.P,g.a1,g.d,g.r)}" fill="none" stroke="var(--ink)" stroke-width="1.4"/>`;
-    const b=add(g.P,g.a1+g.d/2,g.r+16);h+=txt(b.x,b.y+5,g.lab,{size:g.it?18:15,it:g.it});});
-  if(F.x){const g=F.x;h+=`<path d="${arcD(g.P,g.a1,g.d,g.r)}" fill="none" stroke="var(--ink)" stroke-width="1.4"/><path d="${arcD(g.P,g.a1,g.d,g.r+4)}" fill="none" stroke="var(--ink)" stroke-width="1.4"/>`;
-    const b=add(g.P,g.a1+g.d/2,g.r+14);h+=txt(b.x,b.y+6,'x',{it:1,size:18,bold:s.xOn,c:s.xOn?C[2]:C.k});}
-  // 動かす角
-  (s.ghosts||[]).forEach(o=>{const c=o.rc||o.P;
-    h+=`<g transform="translate(${f1(o.dx||0)} ${f1(o.dy||0)}) rotate(${f1(o.rot||0)} ${f1(c.x)} ${f1(c.y)})" opacity="${o.op}"><path d="${sectorD(o.P,o.a1,o.d,o.r||30)}" fill="${o.c}" fill-opacity=".55" stroke="${o.c}" stroke-width="2.2" stroke-dasharray="4 3"/>`;
-    if(o.lab){const b=add(o.P,o.a1+o.d/2,(o.r||30)*.62);h+=`<text x="${f1(b.x)}" y="${f1(b.y+4)}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--paper)" transform="rotate(${f1(-(o.rot||0))} ${f1(b.x)} ${f1(b.y)})">${o.lab}</text>`;}
-    h+='</g>';});
-  // 向かい合う矢印
-  (s.dbl||[]).forEach(o=>{const b=dir(o.a),r=o.r||70,x1=o.P.x+r*b.x,y1=o.P.y+r*b.y,x2=o.P.x-r*b.x,y2=o.P.y-r*b.y;
-    h+=`<g opacity="${o.op}"><line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="${o.c}" stroke-width="2" stroke-dasharray="4 3"/>`
-     +`<path d="M0 0l-8 -4v8z" fill="${o.c}" transform="translate(${f1(x1)} ${f1(y1)}) rotate(${f1(o.a)})"/><path d="M0 0l-8 -4v8z" fill="${o.c}" transform="translate(${f1(x2)} ${f1(y2)}) rotate(${f1(o.a+180)})"/></g>`;});
+function render(s){
+  svg.setAttribute('viewBox','40 6 330 262');let h='';
+  (s.hls||[]).forEach(o=>{h+=`<path d="${sectorD(o.P,o.a1,o.d,o.r)}" fill="${o.c}" fill-opacity="${.4*o.op}" stroke="${o.c}" stroke-width="2" stroke-opacity="${o.op}"/>`;});
+  Object.entries(LN).forEach(([id,o])=>{const c=s.lc&&s.lc[id];
+    h+=`<line x1="80" y1="${o.y}" x2="350" y2="${o.y}" stroke="${c||'var(--ink)'}" stroke-width="${c?3.2:1.8}"/>`+txt(72,o.y+6,o.name,{it:1,size:19,an:'end',bold:!!c,c:c||C.k});
+    if(s.par&&s.par[id]!=null)h+=chev({x:330,y:o.y},c||'var(--ink)',s.par[id]);});
+  {const A=at(T0,SA,14),Bq=at(T0,SA,258);h+=`<line x1="${f1(A.x)}" y1="${f1(A.y)}" x2="${f1(Bq.x)}" y2="${f1(Bq.y)}" stroke="var(--ink)" stroke-width="1.8"/>`;}
+  Object.entries(ANG).forEach(([k,o])=>{const on=s.on&&s.on[k];
+    h+=`<path d="${arcD(o.P,120,60,14)}" fill="none" stroke="var(--ink)" stroke-width="1.4"/>`;
+    const b=add(o.P,150,28);h+=txt(b.x,b.y+6,o.n,{it:1,size:19,bold:!!on,c:on||C.k});});
+  (s.ghosts||[]).forEach(o=>{h+=`<g transform="translate(${f1(o.dx||0)} ${f1(o.dy||0)})" opacity="${o.op}"><path d="${sectorD(o.P,o.a1,o.d,o.r)}" fill="${o.c}" fill-opacity=".55" stroke="${o.c}" stroke-width="2.2" stroke-dasharray="4 3"/></g>`;});
   (s.texts||[]).forEach(o=>{h+=txt(o.x,o.y,o.s,o);});
   svg.innerHTML=h;
 }
 
 /* ---- ステップ ---- */
-const MV={x:PB.x-PA.x,y:PB.y-PA.y};
+const sl=(P,Q,u)=>({dx:(Q.x-P.x)*u,dy:(Q.y-P.y)*u});
 const steps=[
- {p:1,tag:'問題',title:'',expl:'',dur:4000,scene:t=>({})},
- {p:1,tag:'説明 1',title:`${A('a')} と ${A('c')} は同じ位置`,dur:7500,fill:[['e1',4000],['e2',5000]],
-  eq:'',
-  expl:`${A('a')} を斜めの直線にそってすべらせると、${A('c')} にぴったり重なります。同じ位置にある<b class="c1">同位角</b>で、${M(R`\ell\parallel m`)} なので等しい。`,
-  scene:t=>{const u=E(t,1,3.2);return {hls:[{P:PA,a1:120,d:60,r:34,c:C[1],op:E(t,.2,.6)},{P:PB,a1:120,d:60,r:34,c:C[2],op:E(t,.2,.6)}],
-    ghosts:[{P:PA,a1:120,d:60,r:34,c:C[1],op:E(t,.6,1),dx:MV.x*u,dy:MV.y*u}]};}},
- {p:1,tag:'説明 2',title:`${A('b')} と ${A('c')} で一直線`,dur:7500,fill:[['e3',2400],['e4',4000]],
-  eq:'',
-  expl:`${A('b')} と ${A('c')} を合わせると、斜めの直線の片側＝<b>一直線の角 180°</b>。`,
-  scene:t=>({hls:[{P:PB,a1:180,d:120,r:30,c:C[3],op:E(t,.2,.6)},{P:PB,a1:120,d:60,r:34,c:C[2],op:E(t,.6,1)}],
-    semis:[{P:PB,a:120,r:50,c:C.k,op:E(t,1.2,1.8)}]})},
- {p:1,tag:'説明 3',title:`${A('c')} を ${A('a')} におきかえる`,dur:9000,
-  eq:`<span class="row">${M(R`\angle b+\angle c=180^\circ`)}</span><span class="row later" data-at="2600">${M(R`\angle b+\htmlClass{mk}{\angle a}=180^\circ`)}</span>`,
-  expl:`${A('c')}＝${A('a')} なので、${A('c')} のかわりに ${A('a')} を入れると ${M(R`\angle a+\angle b=180^\circ`)}。`,
-  scene:t=>{const u=E(t,1,3);return {hls:[{P:PA,a1:120,d:60,r:34,c:C[1],op:1},{P:PB,a1:180,d:120,r:30,c:C[3],op:1},{P:PB,a1:120,d:60,r:34,c:C[2],op:.5},
-      {P:PA,a1:180,d:120,r:30,c:C[3],op:E(t,3,3.3)}],
-    ghosts:[{P:PB,a1:180,d:120,r:30,c:C[3],op:E(t,.5,.9)*(1-E(t,3.1,3.4)),dx:-MV.x*u,dy:-MV.y*u}],
-    semis:[{P:PA,a:120,r:50,c:C.k,op:E(t,3.6,4.2)}]};}},
+ {p:1,tag:'問題',title:'',dur:4000,prob:1,eq:'',expl:'',scene:()=>({})},
+ {p:1,tag:'①',title:`${ll} と ${mm} で同位角`,dur:7000,fill:[['r1',3400],['e1',4200]],eq:'',
+  expl:`${PA(R`\ell`,'m')} なので、${V('a')} を斜めの直線にそってすべらせると ${V('b')} にぴったり重なります。<b class="c1">同位角</b>は等しい。`,
+  scene:t=>{const u=E(t,.8,3);return {lc:{l:C[1],m:C[1]},par:{l:1,m:1},on:{a:C[1],b:E(t,3,3.2)>0?C[1]:0},
+    hls:[{...sec('a'),c:C[1],op:E(t,.2,.6)},{...sec('b'),c:C[1],op:E(t,3,3.4)}],
+    ghosts:[{...sec('a'),c:C[1],op:E(t,.4,.8)*(1-E(t,3,3.4)),...sl(Pa,Pb,u)}]};}},
+ {p:1,tag:'②',title:`${mm} と ${nn} で同位角`,dur:7000,fill:[['r2',3400],['e2',4200]],eq:'',
+  expl:`${PA('m','n')} なので、${V('b')} をすべらせると ${V('c')} にぴったり重なります。ここも<b class="c3">同位角</b>は等しい。`,
+  scene:t=>{const u=E(t,.8,3);return {lc:{m:C[3],n:C[3]},par:{m:1,n:1},on:{a:C[1],b:C[3],c:E(t,3,3.2)>0?C[3]:0},
+    hls:[{...sec('a'),c:C[1],op:.5},{...sec('b'),c:C[3],op:E(t,.2,.6)},{...sec('c'),c:C[3],op:E(t,3,3.4)}],
+    ghosts:[{...sec('b'),c:C[3],op:E(t,.4,.8)*(1-E(t,3,3.4)),...sl(Pb,Pc,u)}]};}},
+ {p:1,tag:'①②',title:'∠a と ∠c は等しい',dur:7000,fill:[['e3',4000]],
+  eq:M(R`\angle a=\angle b=\angle c`),
+  expl:`${V('a')}＝${V('b')}、${V('b')}＝${V('c')} なので、${V('a')}＝${V('c')}。${V('a')} は ${nn} のところまで、そのまますべらせて重ねられます。`,
+  scene:t=>{const u=E(t,.8,3.4);return {on:{a:C[2],b:C[2],c:E(t,3.4,3.6)>0?C[2]:0},
+    hls:[{...sec('a'),c:C[2],op:1},{...sec('b'),c:C[2],op:.35},{...sec('c'),c:C[2],op:E(t,3.4,3.8)}],
+    ghosts:[{...sec('a'),c:C[2],op:E(t,.4,.8)*(1-E(t,3.4,3.8)),...sl(Pa,Pc,u)}]};}},
+ {p:1,tag:'結論',title:'同位角が等しいから平行',dur:6500,fill:[['r3',1600],['c1',3200]],eq:'',
+  expl:`${ll} と ${nn} について、${V('a')} と ${V('c')} は<b class="c2">同位角</b>。同位角が等しいので ${PA(R`\ell`,'n')} です。`,
+  scene:t=>({lc:E(t,2.4,2.6)>0?{l:C[2],n:C[2]}:{},par:E(t,2.4,2.6)>0?{l:E(t,2.6,3),n:E(t,2.6,3)}:{},on:{a:C[2],c:C[2]},
+    hls:[{...sec('a'),c:C[2],op:1},{...sec('c'),c:C[2],op:1}]})},
 ];
 
 /* pace2 */
@@ -238,7 +220,7 @@ let cur=0, timer=null, gen=0, t0=0, raf=0, shownPart=0;
 const stage=document.getElementById('stage'), dots=document.getElementById('dots');
 document.getElementById('lead').innerHTML=LEAD;
 steps.forEach((s,i)=>{const d=document.createElement('button');d.type='button';d.setAttribute('aria-label',`ステップ ${i+1}`);d.onclick=()=>{stopAuto();go(i);};dots.appendChild(d);});
-function loop(){const s=steps[cur];render(s.p,s.scene(reduce?99:(performance.now()-t0)/1000));raf=requestAnimationFrame(loop);}
+function loop(){const s=steps[cur];render(s.scene(reduce?99:(performance.now()-t0)/1000));raf=requestAnimationFrame(loop);}
 function fillBox(bx,k,pop){bx.innerHTML=ANS[k];bx.classList.remove('target');bx.classList.add('filled');
   if(pop){bx.classList.remove('pop');void bx.offsetWidth;bx.classList.add('pop','new');}}
 function go(n){
@@ -252,10 +234,10 @@ function go(n){
     if(done.has(k))fillBox(bx,k,false);
     else if(mine.has(k)){bx.innerHTML='';bx.classList.remove('filled');bx.classList.add('target');later(()=>fillBox(bx,k,true),mine.get(k));}
     else{bx.innerHTML='';bx.classList.remove('filled');}});
-  stage.innerHTML=`<div class="fade-in"><span class="tag">${s.tag}</span><span class="steptitle">${s.title}</span>${s.eq?`<div class="eq">${s.eq}</div>`:''}${s.expl?`${s.ask?'<div class="askq">次はどうなる？</div>':''}<p class="expl">${s.expl}</p>`:''}</div>`;
+  stage.innerHTML=s.prob?`<div class="fade-in"><span class="tag">${s.tag}</span><span class="steptitle">${s.title}</span></div>`
+    :`<div class="fade-in"><span class="tag">${s.tag}</span><span class="steptitle">${s.title}</span>${s.eq?`<div class="eq">${s.eq}</div>`:''}${s.ask?'<div class="askq">次はどうなる？</div>':''}<p class="expl">${s.expl}</p></div>`;
   stage.scrollTop=0;
   (s.glow||[]).forEach(k=>{const b=document.querySelector('#text .box[data-k="'+k+'"]');if(b&&!b.classList.contains('filled'))b.classList.add('target');});
-  stage.querySelectorAll('.row.later').forEach(r=>later(()=>r.classList.add('on'),+r.dataset.at));
   t0=performance.now();cancelAnimationFrame(raf);loop();
   document.getElementById('prev').disabled=n===0;
   document.getElementById('next').disabled=n===steps.length-1;
@@ -275,6 +257,7 @@ document.getElementById('reset').onclick=()=>{stopAuto();go(steps.findIndex(t=>t
 document.getElementById('auto').onclick=()=>{timer?stopAuto():startAuto();};
 document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')document.getElementById('next').click();if(e.key==='ArrowLeft')document.getElementById('prev').click();});
 document.querySelectorAll('.parts button').forEach(bt=>bt.onclick=()=>{stopAuto();go(steps.findIndex(t=>t.p===+bt.dataset.p));});
+window.__go=go;window.__n=steps.length;
 go(0);
 })();
 </script>
