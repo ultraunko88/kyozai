@@ -8,6 +8,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+html.viewing, html.viewing body { overflow: hidden; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); -webkit-text-size-adjust: 100%; }
 body { font-size: 15px; line-height: 1.5; }
 button { font: inherit; color: inherit; }

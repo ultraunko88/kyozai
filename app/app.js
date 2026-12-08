@@ -275,15 +275,27 @@ async function showStorage() {
 function route() {
   const m = location.hash.match(/^#\/(.+)$/);
   const it = m && catalog && catalog.items.find((i) => i.id === decodeURIComponent(m[1]));
+  const root = document.documentElement;
   if (it) {
     $('vTitle').textContent = it.title;
     if (frameId !== it.id) loadFrame(it.entry, it.id);
-    $('viewer').hidden = false; $('home').hidden = true;
+    // 一覧は消さずに教材の下に残す（消すと高さが0になり、もどった時に一番上へ飛んだり、描画が乱れたりする）
+    if (!root.classList.contains('viewing')) homeY = scrollY;
+    root.classList.add('viewing'); $('home').setAttribute('aria-hidden', 'true'); $('home').inert = true;
+    $('viewer').hidden = false;
   } else {
-    $('viewer').hidden = true; $('home').hidden = false;
+    const wasViewing = root.classList.contains('viewing');
+    $('viewer').hidden = true;
+    root.classList.remove('viewing'); $('home').removeAttribute('aria-hidden'); $('home').inert = false;
     if (frameId) loadFrame(null, '');
+    if (wasViewing) {
+      // 開いた所にもどす（iPhone で画面がまっ黒に残らないよう、描画が落ち着いてからもう一度）
+      const y = homeY; scrollTo(0, y);
+      requestAnimationFrame(() => { scrollTo(0, y); setTimeout(() => scrollTo(0, y), 60); });
+    }
   }
 }
+let homeY = 0;
 // iframe は毎回作りなおす（iframe の中の移動が「もどる」の履歴に入らないように）
 let frameId = '';
 function loadFrame(src, id) {

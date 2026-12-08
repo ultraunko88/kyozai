@@ -2,7 +2,7 @@
 // - アプリ本体（SHELL）: ネットがあれば最新を取り、なければ保存してある物を出す
 // - 教材（content/ など）: アプリが「ダウンロード」した物を CONTENT キャッシュから出す
 // - 外部（Google フォントなど）: 一度読んだ物を RUNTIME キャッシュに残す
-const SHELL = 'shell-v3';
+const SHELL = 'shell-v4';
 const CONTENT = 'content-v1';
 const RUNTIME = 'runtime-v1';
 const SHELL_FILES = [
