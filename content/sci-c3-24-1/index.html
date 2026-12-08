@@ -1,0 +1,582 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!-- stepper: 説明文が切り替わる所でアニメを止め「次へ」で進める＋止める／戻る／最初にもどる -->
+<script>
+(() => {
+  const RN = performance.now.bind(performance), rRAF = window.requestAnimationFrame.bind(window);
+  const rST = window.setTimeout.bind(window), rCT = window.clearTimeout.bind(window);
+  let off = 0, warp = 0, pausedAt = null, seq = 1e7, fast = false;
+  const vnow = () => (pausedAt === null ? RN() : pausedAt) - off + warp;
+  performance.now = vnow;
+  // 早送り中（「戻る」で途中まで再現するとき）は、描画の1コマを待たずに次々と進める（1コマ＝50ms）
+  const rCAF = window.cancelAnimationFrame.bind(window), fq = new Map(), mc = new MessageChannel();
+  let fqOn = false;
+  const flush = () => {
+    fqOn = false;
+    const list = [...fq.values()]; fq.clear();
+    if(fast && pausedAt === null){ warp += 50; const t = vnow(); list.forEach(cb => cb(t)); }
+    else list.forEach(cb => rRAF(() => cb(vnow())));
+  };
+  mc.port1.onmessage = flush;
+  window.requestAnimationFrame = cb => {
+    if(fast){ const id = ++seq; fq.set(id, cb); if(!fqOn){ fqOn = true; mc.port2.postMessage(0); } return id; }
+    return rRAF(() => cb(vnow()));
+  };
+  window.cancelAnimationFrame = id => { if(fq.has(id)) fq.delete(id); else rCAF(id); };
+  const timers = new Map();
+  window.setTimeout = (fn, ms, ...a) => {
+    const id = ++seq, t = {h:null, due: vnow() + (+ms || 0)};
+    t.arm = () => {
+      if(pausedAt !== null){ t.h = null; return; }
+      t.h = rST(() => {
+        t.h = null;
+        if(pausedAt !== null) return t.arm();
+        if(vnow() < t.due - 1){
+          if(!fast) return t.arm();
+          let min = Infinity; timers.forEach(o => { if(o.due < min) min = o.due; });
+          if(t.due > min + 0.5) return t.arm();
+          warp += t.due - vnow();
+        }
+        timers.delete(id);
+        typeof fn === 'function' ? fn(...a) : (0, eval)(fn);
+      }, fast ? 0 : Math.max(0, t.due - vnow()));
+    };
+    timers.set(id, t); t.arm(); return id;
+  };
+  window.clearTimeout = id => { const t = timers.get(id); if(t){ if(t.h) rCT(t.h); timers.delete(id); } else rCT(id); };
+  const rearm = () => timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } t.arm(); });
+  const anims = () => document.getAnimations ? document.getAnimations() : [];
+  const why = new Set();
+  function hold(k){ why.add(k); if(pausedAt !== null) return; pausedAt = RN();
+    timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } }); anims().forEach(a => { try{ a.pause(); }catch(e){} }); }
+  function release(k){ why.delete(k); if(why.size || pausedAt === null) return;
+    off += RN() - pausedAt; pausedAt = null; timers.forEach(t => t.arm());
+    anims().forEach(a => { try{ if(a.playState === 'paused') a.play(); }catch(e){} }); }
+  addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const capEl = $('capT') || $('cap') || document.querySelector('.cap');
+    const playBtn = $('play') || $('replay');
+    let next = $('next'), ownNext = false;
+    if(!capEl || !playBtn) return;
+    const st = document.createElement('style');
+    st.textContent = '#play,#replay,#bk,#pz,#gnext{flex:none;padding-left:10px!important;padding-right:10px!important;white-space:nowrap}#bk:disabled{opacity:.4}#gnext[hidden]{display:none!important}.gated{animation:gp 1.2s ease-in-out infinite}@keyframes gp{50%{opacity:.75}}@media (prefers-reduced-motion:reduce){.gated{animation:none}}@media (max-width:480px){#play,#replay,#bk,#pz{padding-left:7px!important;padding-right:7px!important;font-size:13px!important}#next,#gnext{font-size:13px!important;padding-left:6px!important;padding-right:6px!important;letter-spacing:0!important}}';
+    document.head.appendChild(st);
+    playBtn.textContent = '最初にもどる';
+    const bk = document.createElement('button'); bk.id = 'bk'; bk.type = 'button'; bk.textContent = '戻る'; playBtn.after(bk);
+    const pz = document.createElement('button'); pz.id = 'pz'; pz.type = 'button'; bk.after(pz);
+    if(!next){ next = document.createElement('button'); next.id = 'gnext'; next.type = 'button'; next.className = 'primary'; next.hidden = true; next.textContent = '次へ ▶'; pz.after(next); ownNext = true; }
+    let userPause = false;
+    const showPz = () => { pz.textContent = userPause ? '▶ 再開' : '⏸ 止める'; pz.setAttribute('aria-pressed', userPause); };
+    showPz();
+    const unpause = () => { if(userPause){ userPause = false; release('user'); showPz(); } };
+    pz.addEventListener('click', () => { userPause = !userPause; userPause ? hold('user') : release('user'); showPz(); });
+
+    // この問題を開いてからの「進んだ操作」の記録（'gate'＝説明のつづき、それ以外＝押したボタン）
+    let log = [];
+    const updBk = () => { bk.disabled = !log.length; };
+    const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+    const curTab = () => tabs().findIndex(b => b.getAttribute('aria-selected') === 'true');
+    const locOf = el => {
+      const sel = el.id ? '#' + el.id : el.dataset && el.dataset.s != null ? `[data-s="${el.dataset.s}"]`
+        : el.classList.contains('node') ? '.node' : el.tagName.toLowerCase();
+      return {sel, i: [...document.querySelectorAll(sel)].indexOf(el)};
+    };
+    const hit = el => el && el.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window}));
+
+    let shownHTML = capEl.innerHTML, shownTxt = capEl.textContent.trim(), pend = null, savedLabel = '', userAct = false;
+    const GL = '次へ ▶（つづき）';
+    const obs = new MutationObserver(() => {
+      const txt = capEl.textContent.trim();
+      if(txt === shownTxt) return;
+      if(userAct || !shownTxt || !txt || txt.startsWith(shownTxt)){ shownHTML = capEl.innerHTML; shownTxt = txt; return; }
+      pend = {html:capEl.innerHTML, txt};
+      capEl.innerHTML = shownHTML; obs.takeRecords();
+      hold('gate');
+      if(ownNext) next.hidden = false;
+      else if(next.textContent !== GL){ savedLabel = next.textContent; next.textContent = GL; }
+      next.classList.add('gated');
+      if(rq) pump();
+    });
+    obs.observe(capEl, {childList:true, subtree:true, characterData:true});
+    function endGate(show){
+      if(!pend) return;
+      if(show){ capEl.innerHTML = pend.html; shownHTML = pend.html; shownTxt = pend.txt; obs.takeRecords(); log.push('gate'); updBk(); }
+      pend = null; next.classList.remove('gated');
+      if(ownNext) next.hidden = true; else if(next.textContent === GL) next.textContent = savedLabel;
+      release('gate');
+    }
+    const ctl = e => e.target.closest && e.target.closest('button,input,select,[role="button"],[role="tab"],.node');
+    document.addEventListener('click', e => {
+      const c = ctl(e); if(!c || c === pz || c === bk) return;
+      if(c === next && pend){ e.preventDefault(); e.stopImmediatePropagation(); unpause(); endGate(true); return; }
+      if(c === playBtn){
+        // 「最初にもどる」＝いま開いている問題を最初から（問題を開いた直後の状態へ）
+        const t = tabs()[curTab()];
+        if(t){ e.preventDefault(); e.stopImmediatePropagation(); hit(t); return; }
+      }
+      endGate(false); unpause();
+      userAct = true; rST(() => { userAct = false; }, 0);
+      if(c.getAttribute('role') === 'tab'){ log = []; updBk(); return; }
+      if(c.matches('input,select')) return;
+      const before = curTab();
+      log.push(locOf(c)); updBk();
+      rST(() => { if(curTab() !== before){ log = []; updBk(); } }, 0);
+    }, true);
+    ['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => {
+      if(e.target === pz || e.target === bk) return;
+      if(t === 'input'){ endGate(false); unpause(); }
+      userAct = true; rST(() => { userAct = false; }, 0);
+    }, true));
+
+    // 「戻る」＝この問題を最初からやり直し、1つ前の所まで早送りで再現する
+    let rq = null, guard = 0;
+    function finish(){
+      rq = null; rCT(guard);
+      if(fast){ fast = false; rearm(); }
+    }
+    function pump(){
+      while(rq && rq.length){
+        const a = rq[0];
+        if(a === 'gate'){ if(!pend) return; rq.shift(); endGate(true); continue; }
+        rq.shift();
+        const el = document.querySelectorAll(a.sel)[a.i];
+        if(!el){ finish(); return; }
+        hit(el);
+      }
+      finish();
+    }
+    bk.addEventListener('click', () => {
+      if(!log.length || rq) return;
+      const want = log.slice(0, -1), t = tabs()[curTab()];
+      unpause();
+      if(!t) return;
+      hit(t);                       // 問題の最初へ（ここで記録は空になる）
+      if(!want.length){ updBk(); return; }
+      rq = want; fast = true; rearm();
+      guard = rST(finish, 8000);    // 念のため：再現できなければ早送りをやめる
+      pump();
+    });
+    updBk();
+  });
+})();
+</script>
+
+<title>中3 p24 問1 記録タイマー〔運動〕</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#eef3f6; --card:#ffffff; --ink:#17232d; --sub:#5a6b78; --line:#cdd8e0;
+  --btn:#17232d; --btnInk:#ffffff; --soft:#e3ebf0; --hl:#fff1c9;
+  --paper:#fbfaf4; --paperE:#cfc9b4; --tack:#c94a3a; --spring:#5f6b74; --scale:#f1e7c8; --scaleE:#a8975f;
+  --fa:#8a4fc4; --fb:#1d6fc0; --f:#d2453b; --fs:#2f8a5a; --area:#e08a1e; --ok:#2f8a5a; --grav:#d2453b;
+  --font:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --paper:#1e2a32; --paperE:#3d4c57; --tack:#ff7a68; --spring:#a9b7c1; --scale:#5d5440; --scaleE:#9c8f6a;
+  --fa:#c08cff; --fb:#5fb0ff; --f:#ff6b5f; --fs:#4fcf8c; --area:#f2a54a; --ok:#4fcf8c; --grav:#ff6b5f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --paper:#1e2a32; --paperE:#3d4c57; --tack:#ff7a68; --spring:#a9b7c1; --scale:#5d5440; --scaleE:#9c8f6a;
+  --fa:#c08cff; --fb:#5fb0ff; --f:#ff6b5f; --fs:#4fcf8c; --area:#f2a54a; --ok:#4fcf8c; --grav:#ff6b5f; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);margin:0}
+body{color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.5;
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+button{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;padding:5px 10px;font-weight:500}
+button:focus-visible{outline:2px solid var(--fb);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:700}
+sub{font-size:.7em;vertical-align:-.2em;line-height:0}
+.prob{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14.5px;line-height:1.55}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cap{background:var(--hl);padding:5px 10px;font-size:13px;font-weight:700;height:48px;overflow:hidden;display:flex;align-items:center;line-height:1.4}
+svg{display:block;width:100%;height:auto}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.tabs button{padding:4px 0;font-size:13.5px}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+.tabs button.done:not([aria-selected="true"])::after{content:"✓";font-size:10px;color:var(--ok);margin-left:1px}
+.ans{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:5px}
+.q{margin:0;font-size:14.5px;line-height:1.6}
+.q .no{font-weight:700;margin-right:4px}
+.q .blank{background:var(--hl);border-radius:4px;padding:0 2px;font-weight:700;color:var(--grav)}
+.q u{text-decoration:none;border-bottom:1.5px solid var(--ok);font-weight:700}
+.reveal{display:flex;flex-direction:column;gap:2px}
+.reveal.wait{color:var(--sub);font-size:13px}
+.a{font-weight:700;font-size:15.5px}
+.a::before{content:"答え";font-size:11px;color:#fff;background:var(--grav);border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:2px;font-weight:700}
+.why{color:var(--sub);font-size:13px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.bar div{max-width:520px;margin:0 auto;display:flex;gap:8px}
+.bar button{padding:9px 0;font-size:14.5px}
+#play{flex:1}
+#next{flex:2}
+</style>
+
+<div class="wrap">
+  <div class="prob">放電式の記録タイマーは、運動する物体につないだ記録テープに、決まった時間ごとに点を打つ器具である。</div>
+  <div class="stage">
+    <div class="cap" id="cap" aria-live="polite"></div>
+    <svg id="svg" viewBox="0 0 360 230" role="img" aria-label="記録タイマーと記録テープの打点のようす"></svg>
+  </div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ans">
+    <p class="q" id="q"></p>
+    <div id="rv"></div>
+  </div>
+</div>
+<div class="bar"><div>
+  <button id="play">▶ もう一度</button>
+  <button id="next" class="primary"></button>
+</div></div>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const svg = $('svg');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const T = (x, y, s, o = '') => `<text x="${x}" y="${y}" ${o}>${s}</text>`;
+const sz = (n, c = 'var(--ink)', b = '') => `font-size="${n}" fill="${c}" ${b ? 'font-weight="700"' : ''}`;
+const halo = 'stroke="var(--card)" stroke-width="3.5" paint-order="stroke"';
+const END = 'text-anchor="end"', MID = 'text-anchor="middle"';
+function arrow(x1, y1, x2, y2, col, w = 3){
+  const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+  if(L < 2) return '';
+  const hl = Math.min(9, L * .6);
+  const p1 = [x2 - hl * Math.cos(a - .42), y2 - hl * Math.sin(a - .42)];
+  const p2 = [x2 - hl * Math.cos(a + .42), y2 - hl * Math.sin(a + .42)];
+  const ex = x2 - hl * .7 * Math.cos(a), ey = y2 - hl * .7 * Math.sin(a);
+  return `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>` +
+         `<polygon points="${x2},${y2} ${p1} ${p2}" fill="${col}"/>`;
+}
+let tab = 0, token = 0, skip = false, S = null, now = 0;
+const shown = new Set();
+(function loop(){ if(S) { now = performance.now() / 1000; draw(); } requestAnimationFrame(loop); })();
+const cap = t => { $('cap').innerHTML = `<span>${t}</span>`; };
+const wait = (ms, tk) => new Promise((res, rej) => {
+  if(skip || reduce) return tk === token ? res() : rej(0);
+  setTimeout(() => tk === token ? res() : rej(0), ms);
+});
+function tw(to, ms, tk, ease){
+  const from = {}; for(const k in to) from[k] = S[k];
+  return new Promise((res, rej) => {
+    if(tk !== token) return rej(0);
+    if(skip || reduce){ Object.assign(S, to); return res(); }
+    const t0 = performance.now();
+    const step = t => {
+      if(tk !== token) return rej(0);
+      const p = Math.min(1, (t - t0) / ms),
+            e = ease === 'lin' ? p : p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      for(const k in to) S[k] = from[k] + (to[k] - from[k]) * e;
+      if(p < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+function noteBox(x0, y0, w, a, b, op){
+  return `<g opacity="${op}"><rect x="${x0}" y="${y0}" width="${w}" height="46" rx="6" fill="var(--hl)"/>` +
+    T(x0 + 8, y0 + 18, a, sz(11.5, 'var(--sub)', 1)) + T(x0 + 8, y0 + 38, b, sz(15, 'var(--grav)', 1)) + '</g>';
+}
+
+function base(o = {}){
+  S = Object.assign({dev:0, n:0, gap:22, slow:0, clock:0, hl60:0, tl:0, br:0,
+    bar:0, cut:0, zoom:0, res:0, two:0, n2:0, br2:0, cam:0, bx:0, photo:0, note:0}, o);
+}
+const NOTES = [
+  ['打点と打点の間の時間', 'いつも同じ → 一定'],
+  ['西日本の記録タイマー', '1秒間に 60 回'],
+  ['1秒を60等分した1つ分', '1 ÷ 60 ＝ 1/60 秒'],
+  ['打点の間かく ＝', '1/60秒間に動いた距離'],
+  ['一定時間ごとの位置を写す', 'ストロボ写真'],
+];
+const dot = (x, y, r = 2.2) => `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--ink)"/>`;
+function tape(y, n, gap, nx, x2, r){
+  let h = `<rect x="${nx - 4}" y="${y - 8}" width="${x2 - nx + 4}" height="16" fill="var(--paper)" stroke="var(--paperE)" stroke-width="1.2"/>`;
+  for(let k = 0; k <= Math.floor(n); k++){ const x = nx + (n - k) * gap; if(x < x2 - 2) h += dot(x, y, r); }
+  const f = n - Math.floor(n);
+  if(n > 0 && f < .3) h += `<circle cx="${nx}" cy="${y}" r="${6 - f * 12}" fill="var(--area)" opacity=".7"/>`;
+  return h;
+}
+function draw(){
+  let h = `<rect x="0" y="0" width="360" height="230" fill="var(--card)"/>`;
+  // 記録タイマーとテープ
+  if(S.dev > 0){
+    h += `<g opacity="${S.dev}">`;
+    h += `<path d="M36 40 C 20 40, 14 26, 6 12" fill="none" stroke="var(--sub)" stroke-width="2.5"/>`;
+    h += tape(66, S.n, S.gap, 132, 348, S.gap < 6 ? 1.3 : 2.4);
+    h += `<rect x="16" y="58" width="${116}" height="16" fill="var(--paper)" stroke="var(--paperE)" stroke-width="1.2"/>`;
+    h += `<rect x="36" y="28" width="96" height="76" rx="8" fill="var(--scale)" stroke="var(--scaleE)" stroke-width="1.6"/>`;
+    h += `<circle cx="66" cy="46" r="7" fill="var(--ink)"/><circle cx="96" cy="46" r="3" fill="var(--grav)"/>`;
+    h += T(84, 96, '記録タイマー', sz(11, 'var(--ink)', 1) + ' ' + MID);
+    h += arrow(300, 90, 346, 90, 'var(--sub)', 2.2) + T(296, 94, '物体に引かれて動く', sz(11, 'var(--sub)') + ' ' + END);
+    if(S.slow > 0 && S.note < .5) h += T(352, 20, 'スローモーション', sz(11.5, 'var(--fb)', 1) + ' ' + END + ` opacity="${S.slow}"`);
+    h += '</g>';
+  }
+  // ストップウォッチと回数
+  if(S.clock > 0){
+    const cx = 62, cy = 168, r = 38, a = S.n / 60 * Math.PI * 2 - Math.PI / 2;
+    h += `<g opacity="${S.clock}"><rect x="${cx - 6}" y="${cy - r - 9}" width="12" height="8" rx="2" fill="var(--sub)"/>`;
+    h += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--card)" stroke="var(--ink)" stroke-width="2.2"/>`;
+    for(let i = 0; i < 12; i++){ const b = i / 12 * Math.PI * 2;
+      h += `<line x1="${cx + Math.cos(b) * (r - 6)}" y1="${cy + Math.sin(b) * (r - 6)}" x2="${cx + Math.cos(b) * (r - 2)}" y2="${cy + Math.sin(b) * (r - 2)}" stroke="var(--sub)" stroke-width="1.4"/>`; }
+    h += `<path d="M${cx} ${cy - r + 3} A${r - 3} ${r - 3} 0 ${S.n > 30 ? 1 : 0} 1 ${cx + Math.cos(a) * (r - 3)} ${cy + Math.sin(a) * (r - 3)}" fill="none" stroke="var(--area)" stroke-width="4" opacity=".55"/>`;
+    h += `<line x1="${cx}" y1="${cy}" x2="${cx + Math.cos(a) * (r - 8)}" y2="${cy + Math.sin(a) * (r - 8)}" stroke="var(--grav)" stroke-width="2.6" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="3" fill="var(--grav)"/>`;
+    h += T(118, 150, '時間', sz(12, 'var(--sub)', 1)) + T(170, 151, `${(Math.min(S.n, 60) / 60).toFixed(2)} 秒`, sz(18, 'var(--ink)', 1));
+    if(S.hl60 > 0) h += `<rect x="164" y="170" width="104" height="30" rx="6" fill="var(--hl)" opacity="${S.hl60}"/>`;
+    h += T(118, 192, '打点', sz(12, 'var(--sub)', 1)) + T(170, 193, `${Math.floor(S.n)} 回`, sz(18, 'var(--grav)', 1));
+    h += '</g>';
+  }
+  // 時計に印をつけたタイムライン
+  if(S.tl > 0){
+    const y = 184, X = k => 40 + k * 40;
+    h += `<g opacity="${S.tl}">` + T(20, 140, '点を打った時刻に、時計の線へ印', sz(11.5, 'var(--sub)', 1));
+    h += arrow(20, y, 346, y, 'var(--sub)', 1.6) + T(346, y + 18, '時間', sz(11, 'var(--sub)') + ' ' + END);
+    for(let k = 0; k <= Math.floor(S.n) && k <= 7; k++)
+      h += `<line x1="${X(k)}" y1="${y - 9}" x2="${X(k)}" y2="${y + 9}" stroke="var(--grav)" stroke-width="2.6"/>`;
+    h += `<polygon points="${X(Math.min(S.n, 7.4))},${y + 12} ${X(Math.min(S.n, 7.4)) - 5},${y + 20} ${X(Math.min(S.n, 7.4)) + 5},${y + 20}" fill="var(--fb)"/>`;
+    if(S.br > 0){
+      for(let k = 0; k < 7; k++) h += `<path d="M${X(k) + 3} ${y - 12} Q ${X(k) + 20} ${y - 26} ${X(k + 1) - 3} ${y - 12}" fill="none" stroke="var(--area)" stroke-width="2" opacity="${S.br}"/>`;
+      h += T(180, 160, 'どの間も同じ長さ', sz(12, 'var(--area)', 1) + ' ' + MID + ` opacity="${S.br}" ` + halo);
+    }
+    h += '</g>';
+  }
+  // 1秒を60等分
+  if(S.bar > 0){
+    const x0 = 30, w = 300, y = 100;
+    h += `<g opacity="${S.bar}">`;
+    h += `<path d="M${x0} ${y - 14} v-8 h${w} v8" fill="none" stroke="var(--ink)" stroke-width="1.4"/>` + T(180, y - 28, '1 秒間', sz(13, 'var(--ink)', 1) + ' ' + MID);
+    h += `<rect x="${x0}" y="${y}" width="${w}" height="24" fill="var(--soft)" stroke="var(--ink)" stroke-width="1.4"/>`;
+    if(S.zoom > 0) h += `<rect x="${x0}" y="${y}" width="5" height="24" fill="var(--area)" opacity="${S.zoom}"/>`;
+    for(let i = 1; i < 60; i++) h += `<line x1="${x0 + i * 5}" y1="${y}" x2="${x0 + i * 5}" y2="${y + 24}" stroke="var(--ink)" stroke-width=".7" opacity="${S.cut}"/>`;
+    for(let i = 0; i <= 60; i++) h += `<circle cx="${x0 + i * 5}" cy="${y + 36}" r="1.4" fill="var(--ink)" opacity="${S.cut}"/>`;
+    h += T(x0 + w, y + 54, '打点 60 回 ＝ 60 等分', sz(11.5, 'var(--sub)', 1) + ' ' + END + ` opacity="${S.cut}"`);
+    if(S.zoom > 0){
+      const bx = 110, by = 170, bw = 140, bh = 52;
+      h += `<g opacity="${S.zoom}"><path d="M${x0} ${y + 24} L${bx} ${by} M${x0 + 5} ${y + 24} L${bx + bw} ${by}" stroke="var(--area)" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+      h += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="4" fill="var(--hl)" stroke="var(--area)" stroke-width="2"/>`;
+      h += dot(bx, by + bh / 2, 3.5) + dot(bx + bw, by + bh / 2, 3.5);
+      h += T(bx + bw / 2, by + 22, '打点から次の打点まで', sz(11.5, 'var(--sub)', 1) + ' ' + MID);
+      h += T(bx + bw / 2, by + 43, S.res > .5 ? '1/60 秒' : '？ 秒', sz(16, 'var(--grav)', 1) + ' ' + MID);
+      h += T(20, by + 32, '1 ÷ 60', sz(15, 'var(--ink)', 1)) + '</g>';
+    }
+    h += '</g>';
+  }
+  // ゆっくり・速い の2本のテープ
+  if(S.two > 0){
+    const rows = [[44, 9, 'ゆっくり動く物体', 'var(--fs)'], [124, 25, '速く動く物体', 'var(--fa)']];
+    h += `<g opacity="${S.two}">`;
+    rows.forEach(([y, g, lab, col]) => {
+      h += T(12, y - 18, lab, sz(12, col, 1));
+      h += tape(y, S.n2, g, 44, 352, 2.4);
+      h += `<rect x="8" y="${y - 14}" width="36" height="28" rx="5" fill="var(--scale)" stroke="var(--scaleE)" stroke-width="1.4"/>`;
+      if(S.br2 > 0){
+        const n0 = Math.floor(S.n2), xa = 44 + (S.n2 - n0) * g, xb = xa + g;
+        h += `<g opacity="${S.br2}"><path d="M${xa} ${y + 12} v6 h${g} v-6" fill="none" stroke="${col}" stroke-width="2"/>`;
+        h += T(xa + g / 2 + (g < 20 ? 30 : 0), y + 32, '1/60 秒の間', sz(11.5, col, 1) + ' ' + MID + ' ' + halo) + '</g>';
+      }
+    });
+    h += '</g>';
+  }
+  // ストロボ写真
+  if(S.cam > 0){
+    const f = S.bx * 8, fl = S.bx < 1 && S.bx > 0 && (f % 1) < .18 ? 1 - (f % 1) / .18 : 0;
+    const X = b => 50 + 280 * b * b, Y = 150;
+    h += `<g opacity="${S.cam}"><rect x="0" y="0" width="360" height="230" fill="#18202a"/>`;
+    h += `<line x1="0" y1="${Y + 11}" x2="360" y2="${Y + 11}" stroke="#6b7a86" stroke-width="2"/>`;
+    for(let k = 0; k <= Math.min(8, Math.floor(f)); k++) if(k / 8 < S.bx - .001 || k === 0)
+      h += `<circle cx="${X(k / 8)}" cy="${Y}" r="10" fill="#f0f4f7" opacity=".55"/>`;
+    h += `<circle cx="${X(S.bx)}" cy="${Y}" r="10" fill="#f6c94a" opacity="${S.photo > .5 ? .55 : 1}"/>`;
+    h += `<rect x="14" y="196" width="34" height="22" rx="4" fill="#9fb0bd"/><circle cx="31" cy="207" r="7" fill="#18202a" stroke="#f0f4f7" stroke-width="2"/><rect x="40" y="191" width="8" height="6" rx="1" fill="#f6c94a"/>`;
+    h += T(56, 212, 'カメラ（シャッターは開けたまま）', sz(11, '#c8d3db'));
+    if(fl > 0) h += `<rect x="0" y="0" width="360" height="230" fill="#fff" opacity="${.35 * fl}"/>`;
+    if(S.photo > 0){
+      h += `<rect x="8" y="${Y - 50}" width="344" height="80" fill="none" stroke="#f0f4f7" stroke-width="2.5" opacity="${S.photo}"/>`;
+      h += T(14, Y - 56, '1枚の写真', sz(12, '#f0f4f7', 1) + ` opacity="${S.photo}"`);
+      for(let k = 0; k < 8; k++) h += `<path d="M${X(k / 8)} ${Y + 18} v5 h${X((k + 1) / 8) - X(k / 8)} v-5" fill="none" stroke="#f6c94a" stroke-width="1.4" opacity="${S.photo}"/>`;
+      h += T(352, Y + 42, '間かくが広がる → 速くなっている', sz(11.5, '#f6c94a', 1) + ' ' + END + ` opacity="${S.photo}"`);
+    }
+    h += '</g>';
+  }
+  if(S.note > 0){
+    const [a, b] = NOTES[tab];
+    h += S.two > 0 ? noteBox(84, 176, 210, a, b, S.note) : S.cam > 0 ? noteBox(160, 8, 192, a, b, S.note) : noteBox(160, 6, 192, a, b, S.note);
+  }
+  svg.innerHTML = h;
+}
+const BL = s => `<span class="blank">（ ${s} ）</span>`;
+const Q = [
+  { t:'(1)①', n:'(1)', q:() => `記録タイマーは、${BL('①')}の時間間隔ごとに記録テープに点を打つ器具である。`,
+    a:'一定', w:'記録タイマーは、いつも同じ（一定の）時間間隔で点を打つ。',
+    rc:'点を打つ時間の間かくはいつも同じ → 一定', rev:{note:1},
+    async run(tk){
+      base({dev:1, gap:24});
+      cap('記録テープは物体につながっていて、物体が動くとテープが引かれる');
+      await wait(2600, tk);
+      cap('スローモーションで見てみよう。点を打つたびに、時計の線に印をつける');
+      await tw({slow:1, tl:1}, 500, tk);
+      await tw({n:7}, 5600, tk, 'lin');
+      await wait(600, tk);
+      cap('印と印の間を比べると……');
+      await tw({br:1}, 800, tk);
+      await wait(1400, tk);
+      cap('点を打つ時間の間かくは、どうなっている？');
+    }},
+  { t:'(1)②', n:'(1)', q:() => `時間間隔は器具や地域によって異なるが、西日本では1秒間に${BL('②')}回打点するものが使われる。`,
+    a:'60', w:'西日本で使われる記録タイマーは、1秒間に60回点を打つ。',
+    rc:'時計が1周（1秒）で 60 回', rev:{hl60:1, note:1},
+    async run(tk){
+      base({dev:1, gap:3.6, clock:1});
+      cap('西日本の記録タイマーで、1秒間に何回点を打つか数えよう');
+      await wait(2400, tk);
+      cap('時計の針が1周（1秒）するまで数える（1/3の速さで再生）');
+      await tw({n:60}, 3600, tk, 'lin');
+      await wait(800, tk);
+      cap('1秒間で、打点は何回になった？');
+    }},
+  { t:'(1)③', n:'(1)', q:() => `このとき、各打点間に要する時間は${BL('③')}秒である。`,
+    a:'1/60（60分の1）', w:'1秒間に60回打つので、打点から次の打点までは 1 ÷ 60 ＝ 1/60 秒。',
+    rc:'1 ÷ 60 ＝ 1/60 秒', rev:{res:1, note:1},
+    async run(tk){
+      base({bar:1});
+      cap('1秒間に60回打つので、1秒間を60等分すると……');
+      await wait(1000, tk);
+      await tw({cut:1}, 1500, tk);
+      await wait(1200, tk);
+      cap('打点から次の打点まで（1つ分）を取り出す');
+      await tw({zoom:1}, 1000, tk);
+      await wait(1400, tk);
+      cap('1つ分の時間は 1 ÷ 60 ＝ 何秒？');
+    }},
+  { t:'(1)④', n:'(1)', q:() => `これより、打点の間隔は${BL('④')}を表す。`,
+    a:'1/60秒間に物体が移動した距離', w:'テープは物体といっしょに動くので、打点の間隔は1/60秒間に進んだ距離。間隔が広いほど速い。',
+    rc:'打点の間かく ＝ 1/60秒間に物体が移動した距離', rev:{note:1},
+    async run(tk){
+      base({two:1});
+      cap('ゆっくり動く物体と、速く動く物体のテープを比べよう');
+      await wait(2200, tk);
+      cap('どちらも、同じ 1/60秒ごとに点が打たれる（スローモーション）');
+      await tw({n2:11}, 4400, tk, 'lin');
+      await wait(600, tk);
+      cap('点と点の間は、1/60秒の間にテープ（物体）が動いた長さ');
+      await tw({br2:1}, 800, tk);
+      await wait(2000, tk);
+      cap('速いほど間かくが広い。では、打点の間かくは何を表す？');
+    }},
+  { t:'(2)', q:() => '記録タイマーとは別に、運動のようすを調べる方法を書け。',
+    a:'ストロボ写真で、一定時間ごとの物体の位置を撮影する', w:'ほかに、ビデオで撮影し、一定時間ごとのコマで位置を調べる方法もある。',
+    rc:'一定時間ごとに光を当てて撮影 → ストロボ写真', rev:{note:1},
+    async run(tk){
+      base({cam:1});
+      cap('暗い部屋で、転がる球にカメラを向ける');
+      await wait(2200, tk);
+      cap('一定時間ごとに、ピカッと光を当てながら撮影すると……');
+      await tw({bx:1}, 4000, tk, 'lin');
+      await wait(500, tk);
+      cap('1枚の写真に、一定時間ごとの球の位置がうつった');
+      await tw({photo:1}, 800, tk);
+      await wait(2200, tk);
+      cap('このようにして運動のようすを調べる方法は？');
+    }},
+];
+// ---------- 画面 ----------
+let started = false;
+function play(){ token++; Q[tab].run(token).catch(() => {}); }
+function render(){
+  $('tabs').innerHTML = Q.map((x, i) =>
+    `<button role="tab" aria-selected="${i === tab}" class="${shown.has(i) ? 'done' : ''}" data-i="${i}">${x.t}</button>`).join('');
+  const x = Q[tab];
+  $('q').innerHTML = `<span class="no">${x.n || x.t}</span>${x.q()}`;
+  if(shown.has(tab)){
+    $('rv').className = 'reveal';
+    $('rv').innerHTML = `<span class="a">${x.a}</span><span class="why">${x.w}</span>`;
+    $('next').textContent = tab < Q.length - 1 ? `次の問題 ${Q[tab + 1].t} へ ▶` : `${Q[0].t} にもどる`;
+  } else {
+    $('rv').className = 'reveal wait';
+    $('rv').textContent = started ? 'アニメを見て考えよう。「次へ」で答えが出ます。' : 'まず問題を読もう。「次へ」でアニメが始まります。';
+    $('next').textContent = started ? '次へ（答えを見る）' : '次へ（アニメを見る）';
+  }
+}
+function preview(){
+  token++;
+  Q[tab].run(token).catch(() => {});
+  token++;
+  cap('問題を読んだら「次へ」を押そう。アニメが始まります');
+}
+function reveal(){
+  const x = Q[tab], tk = ++token;
+  skip = true;
+  x.run(tk).finally(() => { skip = false; }).then(() => {
+    if(tk !== token) return;
+    cap(`答え：${x.rc}`);
+    tw(x.rev, 900, tk).catch(() => {});
+  }).catch(() => {});
+}
+$('next').onclick = () => {
+  if(!started){ started = true; render(); play(); }
+  else if(!shown.has(tab)){ shown.add(tab); render(); reveal(); }
+  else go((tab + 1) % Q.length);
+};
+function go(i){ tab = i; shown.delete(i); started = false; render(); preview(); }
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) go(+b.dataset.i); });
+$('play').onclick = () => { if(!started){ started = true; render(); } play(); };
+function fixAnsHeight(){
+  const box = document.querySelector('.ans'), keep = new Set(shown), t0 = tab;
+  box.style.minHeight = '';
+  let h = 0;
+  Q.forEach((_, i) => { tab = i; shown.add(i); render(); h = Math.max(h, box.offsetHeight); });
+  shown.clear(); keep.forEach(i => shown.add(i));
+  tab = t0; render();
+  box.style.minHeight = h + 'px';
+}
+addEventListener('resize', fixAnsHeight);
+document.fonts && document.fonts.ready.then(fixAnsHeight);
+render(); fixAnsHeight();
+preview();
+})();
+</script>
+
+
+<!-- autofit: 画面サイズに合わせて全体を拡大（スマホは今まで通り、タブレットは画面いっぱい） -->
+<script>
+(() => {
+  const root = document.documentElement;
+  const MIN_W = 600;   // これより狭い画面（スマホ）は拡大しない
+  const BASE_W = 360;  // 拡大後も、ページの横幅はこれ以上を保つ
+  const overflows = () => {
+    const y = scrollY;
+    scrollTo(0, 1e6);
+    const o = scrollY > 1;
+    scrollTo(0, y);
+    return o;
+  };
+  function fit(){
+    const W = innerWidth, H = innerHeight;
+    root.style.zoom = '';
+    if(W < MIN_W || !('zoom' in root.style)) return;
+    let lo = 1, hi = Math.max(1, W / BASE_W);
+    root.style.zoom = hi;
+    if(!overflows()) return;
+    for(let i = 0; i < 9; i++){
+      const m = (lo + hi) / 2;
+      root.style.zoom = m;
+      if(overflows()) hi = m; else lo = m;
+    }
+    root.style.zoom = Math.max(1, lo * 0.95);
+    scrollTo(0, 0);
+  }
+  let raf = 0;
+  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTimeout(fit, 0)); };
+  addEventListener('resize', later);
+  addEventListener('orientationchange', later);
+  fit();
+  document.fonts && document.fonts.ready.then(later);
+  setTimeout(later, 400);
+})();
+</script>
+
+
+</body></html>

@@ -1,0 +1,555 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!-- stepper: 説明文が切り替わる所でアニメを止め「次へ」で進める＋止める／戻る／最初にもどる -->
+<script>
+(() => {
+  const RN = performance.now.bind(performance), rRAF = window.requestAnimationFrame.bind(window);
+  const rST = window.setTimeout.bind(window), rCT = window.clearTimeout.bind(window);
+  let off = 0, warp = 0, pausedAt = null, seq = 1e7, fast = false;
+  const vnow = () => (pausedAt === null ? RN() : pausedAt) - off + warp;
+  performance.now = vnow;
+  // 早送り中（「戻る」で途中まで再現するとき）は、描画の1コマを待たずに次々と進める（1コマ＝50ms）
+  const rCAF = window.cancelAnimationFrame.bind(window), fq = new Map(), mc = new MessageChannel();
+  let fqOn = false;
+  const flush = () => {
+    fqOn = false;
+    const list = [...fq.values()]; fq.clear();
+    if(fast && pausedAt === null){ warp += 50; const t = vnow(); list.forEach(cb => cb(t)); }
+    else list.forEach(cb => rRAF(() => cb(vnow())));
+  };
+  mc.port1.onmessage = flush;
+  window.requestAnimationFrame = cb => {
+    if(fast){ const id = ++seq; fq.set(id, cb); if(!fqOn){ fqOn = true; mc.port2.postMessage(0); } return id; }
+    return rRAF(() => cb(vnow()));
+  };
+  window.cancelAnimationFrame = id => { if(fq.has(id)) fq.delete(id); else rCAF(id); };
+  const timers = new Map();
+  window.setTimeout = (fn, ms, ...a) => {
+    const id = ++seq, t = {h:null, due: vnow() + (+ms || 0)};
+    t.arm = () => {
+      if(pausedAt !== null){ t.h = null; return; }
+      t.h = rST(() => {
+        t.h = null;
+        if(pausedAt !== null) return t.arm();
+        if(vnow() < t.due - 1){
+          if(!fast) return t.arm();
+          let min = Infinity; timers.forEach(o => { if(o.due < min) min = o.due; });
+          if(t.due > min + 0.5) return t.arm();
+          warp += t.due - vnow();
+        }
+        timers.delete(id);
+        typeof fn === 'function' ? fn(...a) : (0, eval)(fn);
+      }, fast ? 0 : Math.max(0, t.due - vnow()));
+    };
+    timers.set(id, t); t.arm(); return id;
+  };
+  window.clearTimeout = id => { const t = timers.get(id); if(t){ if(t.h) rCT(t.h); timers.delete(id); } else rCT(id); };
+  const rearm = () => timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } t.arm(); });
+  const anims = () => document.getAnimations ? document.getAnimations() : [];
+  const why = new Set();
+  function hold(k){ why.add(k); if(pausedAt !== null) return; pausedAt = RN();
+    timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } }); anims().forEach(a => { try{ a.pause(); }catch(e){} }); }
+  function release(k){ why.delete(k); if(why.size || pausedAt === null) return;
+    off += RN() - pausedAt; pausedAt = null; timers.forEach(t => t.arm());
+    anims().forEach(a => { try{ if(a.playState === 'paused') a.play(); }catch(e){} }); }
+  addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const capEl = $('capT') || $('cap') || document.querySelector('.cap');
+    const playBtn = $('play') || $('replay');
+    let next = $('next'), ownNext = false;
+    if(!capEl || !playBtn) return;
+    const st = document.createElement('style');
+    st.textContent = '#play,#replay,#bk,#pz,#gnext{flex:none;padding-left:10px!important;padding-right:10px!important;white-space:nowrap}#bk:disabled{opacity:.4}#gnext[hidden]{display:none!important}.gated{animation:gp 1.2s ease-in-out infinite}@keyframes gp{50%{opacity:.75}}@media (prefers-reduced-motion:reduce){.gated{animation:none}}@media (max-width:480px){#play,#replay,#bk,#pz{padding-left:7px!important;padding-right:7px!important;font-size:13px!important}#next,#gnext{font-size:13px!important;padding-left:6px!important;padding-right:6px!important;letter-spacing:0!important}}';
+    document.head.appendChild(st);
+    playBtn.textContent = '最初にもどる';
+    const bk = document.createElement('button'); bk.id = 'bk'; bk.type = 'button'; bk.textContent = '戻る'; playBtn.after(bk);
+    const pz = document.createElement('button'); pz.id = 'pz'; pz.type = 'button'; bk.after(pz);
+    if(!next){ next = document.createElement('button'); next.id = 'gnext'; next.type = 'button'; next.className = 'primary'; next.hidden = true; next.textContent = '次へ ▶'; pz.after(next); ownNext = true; }
+    let userPause = false;
+    const showPz = () => { pz.textContent = userPause ? '▶ 再開' : '⏸ 止める'; pz.setAttribute('aria-pressed', userPause); };
+    showPz();
+    const unpause = () => { if(userPause){ userPause = false; release('user'); showPz(); } };
+    pz.addEventListener('click', () => { userPause = !userPause; userPause ? hold('user') : release('user'); showPz(); });
+
+    // この問題を開いてからの「進んだ操作」の記録（'gate'＝説明のつづき、それ以外＝押したボタン）
+    let log = [];
+    const updBk = () => { bk.disabled = !log.length; };
+    const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+    const curTab = () => tabs().findIndex(b => b.getAttribute('aria-selected') === 'true');
+    const locOf = el => {
+      const sel = el.id ? '#' + el.id : el.dataset && el.dataset.s != null ? `[data-s="${el.dataset.s}"]`
+        : el.classList.contains('node') ? '.node' : el.tagName.toLowerCase();
+      return {sel, i: [...document.querySelectorAll(sel)].indexOf(el)};
+    };
+    const hit = el => el && el.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window}));
+
+    let shownHTML = capEl.innerHTML, shownTxt = capEl.textContent.trim(), pend = null, savedLabel = '', userAct = false;
+    const GL = '次へ ▶（つづき）';
+    const obs = new MutationObserver(() => {
+      const txt = capEl.textContent.trim();
+      if(txt === shownTxt) return;
+      if(userAct || !shownTxt || !txt || txt.startsWith(shownTxt)){ shownHTML = capEl.innerHTML; shownTxt = txt; return; }
+      pend = {html:capEl.innerHTML, txt};
+      capEl.innerHTML = shownHTML; obs.takeRecords();
+      hold('gate');
+      if(ownNext) next.hidden = false;
+      else if(next.textContent !== GL){ savedLabel = next.textContent; next.textContent = GL; }
+      next.classList.add('gated');
+      if(rq) pump();
+    });
+    obs.observe(capEl, {childList:true, subtree:true, characterData:true});
+    function endGate(show){
+      if(!pend) return;
+      if(show){ capEl.innerHTML = pend.html; shownHTML = pend.html; shownTxt = pend.txt; obs.takeRecords(); log.push('gate'); updBk(); }
+      pend = null; next.classList.remove('gated');
+      if(ownNext) next.hidden = true; else if(next.textContent === GL) next.textContent = savedLabel;
+      release('gate');
+    }
+    const ctl = e => e.target.closest && e.target.closest('button,input,select,[role="button"],[role="tab"],.node');
+    document.addEventListener('click', e => {
+      const c = ctl(e); if(!c || c === pz || c === bk) return;
+      if(c === next && pend){ e.preventDefault(); e.stopImmediatePropagation(); unpause(); endGate(true); return; }
+      if(c === playBtn){
+        // 「最初にもどる」＝いま開いている問題を最初から（問題を開いた直後の状態へ）
+        const t = tabs()[curTab()];
+        if(t){ e.preventDefault(); e.stopImmediatePropagation(); hit(t); return; }
+      }
+      endGate(false); unpause();
+      userAct = true; rST(() => { userAct = false; }, 0);
+      if(c.getAttribute('role') === 'tab'){ log = []; updBk(); return; }
+      if(c.matches('input,select')) return;
+      const before = curTab();
+      log.push(locOf(c)); updBk();
+      rST(() => { if(curTab() !== before){ log = []; updBk(); } }, 0);
+    }, true);
+    ['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => {
+      if(e.target === pz || e.target === bk) return;
+      if(t === 'input'){ endGate(false); unpause(); }
+      userAct = true; rST(() => { userAct = false; }, 0);
+    }, true));
+
+    // 「戻る」＝この問題を最初からやり直し、1つ前の所まで早送りで再現する
+    let rq = null, guard = 0;
+    function finish(){
+      rq = null; rCT(guard);
+      if(fast){ fast = false; rearm(); }
+    }
+    function pump(){
+      while(rq && rq.length){
+        const a = rq[0];
+        if(a === 'gate'){ if(!pend) return; rq.shift(); endGate(true); continue; }
+        rq.shift();
+        const el = document.querySelectorAll(a.sel)[a.i];
+        if(!el){ finish(); return; }
+        hit(el);
+      }
+      finish();
+    }
+    bk.addEventListener('click', () => {
+      if(!log.length || rq) return;
+      const want = log.slice(0, -1), t = tabs()[curTab()];
+      unpause();
+      if(!t) return;
+      hit(t);                       // 問題の最初へ（ここで記録は空になる）
+      if(!want.length){ updBk(); return; }
+      rq = want; fast = true; rearm();
+      guard = rST(finish, 8000);    // 念のため：再現できなければ早送りをやめる
+      pump();
+    });
+    updBk();
+  });
+})();
+</script>
+<title>中3 p40 問1 透明半球と太陽の動き〔宇宙〕</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#eef3f6; --card:#ffffff; --ink:#17232d; --sub:#5a6b78; --line:#cdd8e0;
+  --btn:#17232d; --btnInk:#ffffff; --soft:#e3ebf0; --hl:#fff1c9;
+  --paper:#fbfaf4; --paperE:#cfc9b4; --tack:#c94a3a; --spring:#5f6b74; --scale:#f1e7c8; --scaleE:#a8975f;
+  --fa:#8a4fc4; --fb:#1d6fc0; --f:#d2453b; --fs:#2f8a5a; --area:#e08a1e; --ok:#2f8a5a; --grav:#d2453b;
+  --font:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --paper:#1e2a32; --paperE:#3d4c57; --tack:#ff7a68; --spring:#a9b7c1; --scale:#5d5440; --scaleE:#9c8f6a;
+  --fa:#c08cff; --fb:#5fb0ff; --f:#ff6b5f; --fs:#4fcf8c; --area:#f2a54a; --ok:#4fcf8c; --grav:#ff6b5f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --paper:#1e2a32; --paperE:#3d4c57; --tack:#ff7a68; --spring:#a9b7c1; --scale:#5d5440; --scaleE:#9c8f6a;
+  --fa:#c08cff; --fb:#5fb0ff; --f:#ff6b5f; --fs:#4fcf8c; --area:#f2a54a; --ok:#4fcf8c; --grav:#ff6b5f; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);margin:0}
+body{color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.5;
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+button{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;padding:5px 10px;font-weight:500}
+button:focus-visible{outline:2px solid var(--fb);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:700}
+sub{font-size:.7em;vertical-align:-.2em;line-height:0}
+.prob{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14.5px;line-height:1.55}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cap{background:var(--hl);padding:5px 10px;font-size:13px;font-weight:700;height:48px;overflow:hidden;display:flex;align-items:center;line-height:1.4}
+svg{display:block;width:100%;height:auto}
+.tabs{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+.tabs button{padding:4px 0;font-size:13.5px}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+.tabs button.done:not([aria-selected="true"])::after{content:"✓";font-size:10px;color:var(--ok);margin-left:1px}
+.ans{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:5px}
+.q{margin:0;font-size:14.5px;line-height:1.6}
+.q .no{font-weight:700;margin-right:4px}
+.q .blank{background:var(--hl);border-radius:4px;padding:0 2px;font-weight:700;color:var(--grav)}
+.q u{text-decoration:none;border-bottom:1.5px solid var(--ok);font-weight:700}
+.reveal{display:flex;flex-direction:column;gap:2px}
+.reveal.wait{color:var(--sub);font-size:13px}
+.a{font-weight:700;font-size:15.5px}
+.a::before{content:"答え";font-size:11px;color:#fff;background:var(--grav);border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:2px;font-weight:700}
+.why{color:var(--sub);font-size:13px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.bar div{max-width:520px;margin:0 auto;display:flex;gap:8px}
+.bar button{padding:9px 0;font-size:14.5px}
+#play{flex:1}
+#next{flex:2}
+.tabs{grid-template-columns:repeat(7,1fr)}
+.tabs button{font-size:12px;letter-spacing:-.03em}
+:root{--sunc:#e08a1e;--sky:#e9f3fb;--grd:#e3ebd9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sunc:#ffb547;--sky:#16232e;--grd:#1e2a22}}
+:root[data-theme="dark"]{--sunc:#ffb547;--sky:#16232e;--grd:#1e2a22}
+#t930.ul{text-decoration:underline;text-decoration-color:#e8a33a;text-decoration-thickness:3px;text-underline-offset:4px;background:rgba(232,163,58,.15);border-radius:3px}
+</style>
+
+<div class="wrap">
+  <div class="prob">北緯34°の地点で、<span id="t930">9時30分から</span>1時間ごとに太陽の位置を透明半球に記録した（a〜f）。G は太陽がもっとも高くなったとき。</div>
+  <div class="stage">
+    <div class="cap" id="cap" aria-live="polite"></div>
+    <svg id="svg" viewBox="0 0 360 236" role="img" aria-label="透明半球に記録した太陽の位置と、日の出の時刻の求め方"></svg>
+  </div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ans">
+    <p class="q" id="q"></p>
+    <div id="rv"></div>
+  </div>
+</div>
+<div class="bar"><div>
+  <button id="play">▶ もう一度</button>
+  <button id="next" class="primary"></button>
+</div></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const svg = $('svg');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const T = (x, y, s, o = '') => `<text x="${x}" y="${y}" ${o}>${s}</text>`;
+const sz = (n, c = 'var(--ink)', b = '') => `font-size="${n}" fill="${c}" ${b ? 'font-weight="700"' : ''}`;
+const halo = 'stroke="var(--card)" stroke-width="3.5" paint-order="stroke"';
+const END = 'text-anchor="end"', MID = 'text-anchor="middle"';
+const R2 = (x, y, w, h, f, s = 'none', o = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="${s}" ${o}/>`;
+function arrow(x1, y1, x2, y2, col, w = 3){
+  const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+  if(L < 2) return '';
+  const hl = Math.min(9, L * .6);
+  const p1 = [x2 - hl * Math.cos(a - .42), y2 - hl * Math.sin(a - .42)];
+  const p2 = [x2 - hl * Math.cos(a + .42), y2 - hl * Math.sin(a + .42)];
+  const ex = x2 - hl * .7 * Math.cos(a), ey = y2 - hl * .7 * Math.sin(a);
+  return `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>` +
+         `<polygon points="${x2},${y2} ${p1} ${p2}" fill="${col}"/>`;
+}
+let tab = 0, token = 0, skip = false, S = null, BD = [];
+const shown = new Set();
+const cap = t => { $('cap').innerHTML = `<span>${t}</span>`; };
+const wait = (ms, tk) => new Promise((res, rej) => {
+  if(skip || reduce) return tk === token ? res() : rej(0);
+  setTimeout(() => tk === token ? res() : rej(0), ms);
+});
+function tw(to, ms, tk, ease){
+  const from = {}; for(const k in to) from[k] = S[k];
+  return new Promise((res, rej) => {
+    if(tk !== token) return rej(0);
+    if(skip || reduce){ Object.assign(S, to); return res(); }
+    const t0 = performance.now();
+    const step = t => {
+      if(tk !== token) return rej(0);
+      const p = Math.min(1, (t - t0) / ms),
+            e = ease === 'lin' ? p : ease === 'in' ? p * p : ease === 'out' ? 1 - (1 - p) * (1 - p) : p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      for(const k in to) S[k] = from[k] + (to[k] - from[k]) * e;
+      if(p < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+function base(o = {}){
+  S = Object.assign({bd:0, b1:0, b2:0, b3:0, b4:0, b5:0, b6:0, ans:0}, typeof DEF === 'function' ? DEF() : {}, o);
+  BD = [];
+}
+async function lines(n, tk, gap = 1100){
+  for(let i = 1; i <= n; i++){ await tw({['b' + i]:1}, 450, tk); await wait(gap, tk); }
+}
+// 黒板：BD = [{x,y,t,s,c,a(anchor)}], BDBOX = [x,y,w,h]
+let BDBOX = null;
+function board(){
+  if(!(S.bd > 0)) return '';
+  let h = `<g opacity="${S.bd}">`;
+  if(BDBOX) h += `<rect x="${BDBOX[0]}" y="${BDBOX[1]}" width="${BDBOX[2]}" height="${BDBOX[3]}" rx="8" fill="var(--card)" stroke="var(--line)" stroke-width="1.2"/>`;
+  BD.forEach((L, i) => {
+    const op = S['b' + (i + 1)]; if(!op) return;
+    const t = typeof L.t === 'function' ? L.t() : L.t;
+    h += `<g opacity="${op}">` + (L.box ? `<rect x="${L.bx ?? 20}" y="${L.y - 18}" width="${L.bw ?? 320}" height="26" rx="6" fill="var(--soft)"/>` : '') +
+      T(L.x ?? 30, L.y, t, sz(L.s || 13.5, L.c || 'var(--ink)', 1) + (L.a ? ' ' + L.a : '') + fitLen(L, t)) + '</g>';
+  });
+  return h + '</g>';
+}
+// 長い行は、画面のフォントで幅を測り、はみ出すときだけ縮める（端末ごとのフォント差対策）
+function fitLen(L, t){
+  const plain = String(t).replace(/<[^>]+>/g, ''), size = L.s || 13.5, x = L.x ?? 30;
+  const room = L.a === MID ? Math.min(x, 360 - x) * 2 - 12 : 352 - x;
+  const est = [...plain].reduce((w, ch) => w + (ch.charCodeAt(0) > 255 ? 1 : .58) * size, 0);
+  return est > room ? ` textLength="${room}" lengthAdjust="spacingAndGlyphs"` : '';
+}
+const BL = s => `<span class="blank">（ ${s} ）</span>`;
+const ANS = (v, q = '？') => S.ans > .5 ? `<tspan fill="var(--grav)">${v}</tspan>` : q;
+const mark930 = on => { const el = document.getElementById('t930'); if(el) el.classList.toggle('ul', on); };
+// 3D：e＝東, s＝南, u＝上。問題の図と同じ向き（東側から見る：E＝東が手前、C＝南が左、A＝北が右、B＝西が奥）
+const CX = 180, CY = 172, RR = 150, BETA = 16 * Math.PI / 180, K = Math.sin(BETA), CB = Math.cos(BETA);
+// 問題の図のように、C・A は楕円の両はし、B–E の線は少しかたむける（斜投影）
+const SK = .05;
+// 空の部分は原本の図に合わせて少し広げる（午前は手前・下、午後は右へ）
+let FLAT = 0;
+const scr = (e, s, u) => { const p = FLAT ? 0 : Math.max(0, u); return [CX - RR * s - RR * SK * e + RR * .4 * p * Math.max(0, -e), CY - RR * u * CB + RR * K * e + RR * .2 * p * Math.max(0, e)]; };
+const lab = (e, s, d = 13) => { const [x, y] = scr(e, s, 0), dx = x - CX, dy = (y - CY) / K, l = Math.hypot(dx, dy) || 1; return [x + dx / l * d, y + dy / l * d * .75 + 4]; };
+const LAT = 34 * Math.PI / 180;
+function sunPos(t, dec = 0, lat = LAT){
+  const h = (t - 12) * 15 * Math.PI / 180, d = dec * Math.PI / 180;
+  const u = Math.sin(lat) * Math.sin(d) + Math.cos(lat) * Math.cos(d) * Math.cos(h);
+  const e = -Math.cos(d) * Math.sin(h);
+  const n = Math.cos(lat) * Math.sin(d) - Math.sin(lat) * Math.cos(d) * Math.cos(h);
+  return [e, -n, u];
+}
+const DOTS = [['a', 9.5], ['b', 10.5], ['c', 11.5], ['d', 12.5], ['e', 13.5], ['f', 14.5]];
+const DEF = () => (mark930(false), {t:9.5, sun:0, dots:0, line:0, ext:0, G:0, ang:0, pen:0, obs:0, eq:0, sea:0, pill:0, dist:0, sky:0, dir:0});
+let PILL = [180, 20, '', ''];
+function pathD(t1, t2, dec = 0, lat = LAT){
+  let d = ''; FLAT = lat === 0;
+  for(let t = t1; t <= t2 + 1e-6; t += .1){ const [x, y] = scr(...sunPos(t, dec, lat)); d += (d ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); }
+  FLAT = 0; return d;
+}
+function dome(){
+  let h = '';
+  if(S.sky > 0) h += `<path d="M${CX - RR} ${CY} A${RR} ${RR} 0 0 1 ${CX + RR} ${CY}Z" fill="var(--sky)" opacity="${S.sky}"/>`;
+  h += `<path d="${(() => { let d = ''; for(let a = 0; a < 360; a += 5){ const r = a * Math.PI / 180, [x, y] = scr(Math.cos(r), Math.sin(r), 0); d += (d ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); } return d + 'Z'; })()}" fill="var(--grd)" stroke="var(--ink)" stroke-width="1.2"/>`;
+  h += `<path d="M${CX - RR} ${CY} A${RR} ${RR} 0 0 1 ${CX + RR} ${CY}" fill="none" stroke="var(--ink)" stroke-width="1.4"/>`;
+  // 子午線（南-天頂-北）は点線
+  h += `<path d="${(() => { let d = ''; for(let a = 0; a <= 180; a += 5){ const r = a * Math.PI / 180, [x, y] = scr(0, Math.cos(r), Math.sin(r)); d += (d ? 'L' : 'M') + x + ' ' + y; } return d; })()}" fill="none" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+  const [ax, ay] = scr(0, -1, 0), [bx, by] = scr(-1, 0, 0), [cx, cy] = scr(0, 1, 0), [ex, ey] = scr(1, 0, 0);
+  h += `<line x1="${bx}" y1="${by}" x2="${ex}" y2="${ey}" stroke="var(--sub)" stroke-width="1"/><line x1="${cx}" y1="${cy}" x2="${ax}" y2="${ay}" stroke="var(--sub)" stroke-width="1"/>`;
+  const [hx, hy] = scr(0, 0, 1);
+  const L = [['A', ...lab(0, -1)], ['B', ...lab(-1, 0)], ['C', ...lab(0, 1)], ['E', ...lab(1, 0)], ['H', hx, hy - 6], ['O', CX - 9, CY + 14]];
+  L.push(['D', ...lab(Math.cos(.7), Math.sin(.7))], ['F', ...lab(Math.cos(.7), -Math.sin(.7))]);
+  L.forEach(([n, x, y]) => h += T(x, y, n, sz(12, 'var(--ink)', 1) + ' ' + MID + ' ' + halo));
+  if(S.dir > 0){
+    const DIR = {A:['北', 0, 17], B:['西', 20, 0], C:['南', 0, 17], E:['東', 20, 0]};
+    h += `<g opacity="${S.dir}">`;
+    L.forEach(([n, x, y]) => { const d = DIR[n]; if(d) h += T(x + d[1], y + d[2], d[0], sz(13, 'var(--fb)', 1) + ' ' + MID + ' ' + halo); });
+    h += '</g>';
+  }
+  h += `<circle cx="${CX}" cy="${CY}" r="2.5" fill="var(--ink)"/>`;
+  return h;
+}
+function sunPath(){
+  let h = '';
+  if(S.sea > 0){
+    h += `<g opacity="${S.sea}"><path d="${pathD(4.8, 19.2, 23.4)}" fill="none" stroke="var(--grav)" stroke-width="1.6" stroke-dasharray="4 3"/><path d="${pathD(7.2, 16.8, -23.4)}" fill="none" stroke="var(--fb)" stroke-width="1.6" stroke-dasharray="4 3"/>` +
+      T(scr(...sunPos(12, 23.4))[0] + 30, scr(...sunPos(12, 23.4))[1] + 4, '夏至', sz(11.5, 'var(--grav)', 1) + ' ' + halo) + T(scr(...sunPos(9, -23.4))[0] - 14, scr(...sunPos(9, -23.4))[1] + 4, '冬至', sz(11.5, 'var(--fb)', 1) + ' ' + halo) + '</g>';
+  }
+  if(S.line > 0){
+    const t2 = 9.5 + 5 * S.line;
+    h += `<path d="${pathD(9.5, t2)}" fill="none" stroke="var(--sunc)" stroke-width="2.4"/>`;
+  }
+  if(S.ext > 0){
+    h += `<path d="${pathD(9.5 - 3.5 * S.ext, 9.5)}" fill="none" stroke="var(--sunc)" stroke-width="2.4" stroke-dasharray="5 3"/><path d="${pathD(14.5, 14.5 + 3.5 * S.ext)}" fill="none" stroke="var(--sunc)" stroke-width="2.4" stroke-dasharray="5 3"/>`;
+  }
+  if(S.eq > 0) h += `<g opacity="${S.eq}"><path d="${pathD(6, 18, 0, 0)}" fill="none" stroke="var(--fs)" stroke-width="3"/></g>`;
+  DOTS.forEach(([n, t], i) => {
+    const o = Math.max(0, Math.min(1, S.dots * 6 - i)); if(!o) return;
+    const [x, y] = scr(...sunPos(t));
+    h += `<g opacity="${o}"><path d="M${x - 4} ${y - 4}L${x + 4} ${y + 4}M${x + 4} ${y - 4}L${x - 4} ${y + 4}" stroke="var(--ink)" stroke-width="1.6"/>` + T(x + (i < 3 ? -9 : 9), y + 15, n, sz(12, 'var(--ink)', 1) + ' ' + MID + ' ' + halo) + '</g>';
+  });
+  if(S.G > 0){ const [x, y] = scr(...sunPos(12)); h += `<g opacity="${S.G}"><circle cx="${x}" cy="${y}" r="4" fill="var(--grav)"/>` + T(x - 11, y - 3, 'G', sz(13, 'var(--grav)', 1) + ' ' + MID + ' ' + halo) + '</g>'; }
+  if(S.ang > 0){
+    const [gx, gy] = scr(...sunPos(12)), [bx, by] = scr(0, 1, 0);
+    h += `<g opacity="${S.ang}"><line x1="${CX}" y1="${CY}" x2="${gx}" y2="${gy}" stroke="var(--grav)" stroke-width="2"/><line x1="${CX}" y1="${CY}" x2="${bx}" y2="${by}" stroke="var(--grav)" stroke-width="2"/>`;
+    let d = ''; for(let a = 0; a <= 56; a += 4){ const r = a * Math.PI / 180, [x, y] = scr(0, .3 * Math.cos(r), .3 * Math.sin(r)); d += (d ? 'L' : 'M') + x + ' ' + y; }
+    h += `<path d="${d}" fill="none" stroke="var(--grav)" stroke-width="2.4"/>` + T(CX - 92, CY - 12, '南中高度', sz(12, 'var(--grav)', 1) + ' ' + halo) + '</g>';
+  }
+  if(S.sun > 0){ const [x, y] = scr(...sunPos(S.t)); h += `<g opacity="${S.sun}"><circle cx="${x}" cy="${y}" r="9" fill="#ffcf4d" stroke="var(--sunc)" stroke-width="1.5"/></g>`; }
+  if(S.pen > 0){
+    const [x, y] = scr(...sunPos(S.t)), [sx, sy] = [x + (CX - x) * S.pen, y + (CY - y) * S.pen];
+    h += `<line x1="${x}" y1="${y}" x2="${sx}" y2="${sy}" stroke="#ffcf4d" stroke-width="1.5" stroke-dasharray="3 2"/><circle cx="${sx}" cy="${sy}" r="4" fill="var(--ink)" opacity=".7"/>` +
+      `<path d="M${x + 3} ${y - 2} l18 -22" stroke="var(--fa)" stroke-width="4" stroke-linecap="round"/>` + (S.pen > .95 ? T(CX + 30, CY + 26, 'ペン先の影が O に重なる', sz(11.5, 'var(--fa)', 1) + ' ' + halo) : '');
+  }
+  if(S.obs > 0) h += `<g opacity="${S.obs}"><circle cx="${CX}" cy="${CY - 20}" r="5" fill="var(--soft)" stroke="var(--ink)"/><path d="M${CX} ${CY - 15} V${CY - 3} M${CX - 6} ${CY - 11} H${CX + 6}" stroke="var(--ink)" stroke-width="1.6"/>` + T(CX + 40, CY - 24, '観測者', sz(11.5, 'var(--ink)', 1) + ' ' + halo) + '</g>';
+  return h;
+}
+function distBar(){
+  if(!(S.dist > 0)) return '';
+  const V = [['日の出〜a', 98], ['a〜b', 29], ['b〜c', 28], ['c〜d', 27], ['d〜e', 28], ['e〜f', 28], ['f〜日の入り', 105]];
+  let h = `<g opacity="${S.dist}"><rect x="4" y="4" width="352" height="40" rx="5" fill="var(--card)" stroke="var(--line)"/>`;
+  V.forEach(([n, v], i) => h += T(28 + i * 50, 20, n, sz(i === 0 || i === 6 ? 9.5 : 11, 'var(--sub)', 1) + ' ' + MID) + T(28 + i * 50, 37, v + 'mm', sz(12, i === 0 ? 'var(--grav)' : 'var(--ink)', 1) + ' ' + MID));
+  return h + '</g>';
+}
+function pill(){
+  if(!(S.pill > 0)) return '';
+  const [x, y, q, a] = PILL, t = S.ans > .5 ? a : q, w = Math.max(60, t.length * 13 + 18);
+  const cx = Math.max(w / 2 + 3, Math.min(357 - w / 2, x));
+  return `<g opacity="${S.pill}"><rect x="${cx - w / 2}" y="${y - 14}" width="${w}" height="24" rx="12" fill="var(--hl)" stroke="var(--grav)"/>` +
+    T(cx, y + 3, t, sz(13, 'var(--grav)', 1) + ' ' + MID) + '</g>';
+}
+function scene(){ return `<rect x="0" y="0" width="360" height="236" fill="var(--card)"/>` + dome() + sunPath() + distBar() + pill(); }
+async function record(tk){
+  S.sun = 1;
+  for(let i = 0; i < 6; i++){ S.t = 9.5 + i; await wait(250, tk); await tw({dots:(i + 1) / 6}, 300, tk); }
+}
+const ALLD = {dots:1, G:1};
+const SEN = n => `表より、太陽は透明半球上を1時間に約${n === 1 ? BL('①') : '28'}mm動いている。日の出の位置からa点までは${n === 2 ? BL('②') : '98'}mmだから、かかった時間は ${n < 3 ? '（②）÷（①）' : '98÷28'} で${n === 3 ? BL('③') : n > 3 ? '3.5' : '（③）'}時間となる。a点の時刻が${n === 4 ? BL('④') : n > 4 ? '9時30分' : '（④）'}だから、日の出の時刻は${n === 5 ? BL('⑤') : '（⑤）'}となる。`;
+const S7 = (n, a, w, steps) => ({ t:'(7)' + '①②③④⑤'[n - 1], n:'(7)' + '①②③④⑤'[n - 1], q:() => SEN(n), a, w, rc:a, rev:{},
+  async run(tk){ base(Object.assign({line:1, ext:1}, ALLD, {dist:1})); for(const [c, ms, to] of steps){ cap(c); if(n === 4){ await wait(30, tk); mark930(true); } if(to) await tw(to, 600, tk); await wait(ms || 1500, tk); } cap(`（${'①②③④⑤'[n - 1]}）に入るのは？`); } });
+const Q = [
+  { t:'(1)', q:() => '点 O を観測者の位置とすると、透明半球は何を表しているか。', a:'天球', w:'観測者を中心にした、空を表す大きな球。透明半球は天球の地平線より上の部分を表す。', rc:'天球', rev:{},
+    async run(tk){ base(); PILL = [CX, 30, '観測者のまわりの空 ＝ ？？', '天球'];
+      cap('O の位置に、観測者がいると考える'); await tw({obs:1}, 600, tk); await wait(1200, tk);
+      cap('観測者から見た空は、まるい天井のように見える'); await tw({sky:1}, 900, tk); await wait(1200, tk);
+      await tw({pill:1}, 500, tk); cap('透明半球は何を表している？'); }},
+  { t:'(2)', q:() => '透明半球上に太陽の位置を記入するとき、サインペンの先の影がどこにくるようにすればよいか。A〜H と O から1つ選べ。', a:'O', w:'ペン先の影が中心 O に重なるとき、ペン先は「O（観測者）から見た太陽の方向」にある。', rc:'O', rev:{},
+    async run(tk){ base({sun:1, t:10.5}); cap('サインペンの先を透明半球に当てて、太陽の位置に印をつける'); await wait(1400, tk);
+      cap('ペン先の影を、どこに合わせればよい？'); await tw({pen:1}, 1600, tk); await wait(800, tk); cap('影はどこにくるように？'); }},
+  { t:'(3)', q:() => '図の G 点は、太陽の高度がもっとも高くなったときである。このときの太陽の高度を何というか。', a:'南中高度', w:'太陽が真南にきて、もっとも高くなることを南中という。そのときの高度が南中高度。', rc:'南中高度', rev:{},
+    async run(tk){ base(Object.assign({line:1}, ALLD)); PILL = [290, 30, '？？高度', '南中高度'];
+      cap('太陽は真南（C）の方向で、もっとも高くなる'); S.sun = 1; S.t = 9.5; await tw({t:12}, 1800, tk); await tw({G:1}, 400, tk); await wait(800, tk);
+      cap('そのときの高度（地平線からの角度）は…'); await tw({ang:1}, 700, tk); await wait(900, tk); await tw({pill:1}, 500, tk); cap('この高度を何という？'); }},
+  { t:'(4)', q:() => '(3)のときの太陽の高度を、図中の記号を用いて表せ。（例：辺 CO と辺 DO にはさまれた角を ∠COD と表す）', a:'∠GOC', w:'南中高度は、観測者 O から見て、真南の地平線 C と太陽 G がつくる角。', rc:'∠GOC', rev:{},
+    async run(tk){ base(Object.assign({line:1, G:1}, ALLD)); PILL = [290, 30, '∠ ？？？', '∠GOC'];
+      cap('まず方角を確認。E が東、B が西、C が南、A が北'); await wait(30, tk); await tw({dir:1}, 600, tk); await wait(1800, tk);
+      cap('真南はどこ？ 太陽が南中するのは C の方向'); await wait(1600, tk);
+      cap('O から G へ、O から C へ線を引くと…'); await tw({ang:1}, 800, tk); await wait(900, tk); await tw({pill:1}, 500, tk); cap('記号で表すと？'); }},
+  { t:'(5)', q:() => 'a〜f の点をなめらかに結んだ線は、何を示しているか。', a:'太陽の（1日の）動き（天球上の太陽の通り道）', w:'透明半球に記録した点を結ぶと、天球上を太陽が動いた道すじになる。', rc:'太陽の動いた道すじ', rev:{},
+    async run(tk){ base(); cap('1時間ごとに、太陽の位置を記録していく'); await record(tk); S.sun = 0;
+      cap('記録した点を、なめらかな線で結ぶと…'); await tw({line:1}, 1500, tk); await tw({G:1}, 400, tk); await wait(800, tk); cap('この線は何を示している？'); }},
+  { t:'(6)', q:() => 'この日の日の出の位置は、図の透明半球上の A〜F のどこか。', a:'E', w:'線を地平線までのばすと、ちょうど真東の E に届く（この日は真東から出て真西にしずむ）。', rc:'E', rev:{},
+    async run(tk){ base(Object.assign({line:1}, ALLD)); cap('まず方角を確認。E が東、B が西、C が南、A が北'); await wait(30, tk); await tw({dir:1}, 600, tk); await wait(1800, tk);
+      cap('結んだ線を、地平線までのばすと…'); await tw({ext:1}, 2200, tk); await wait(900, tk);
+      cap('太陽は東（E）からのぼり、南（C）の空を通って、西（B）にしずむ'); await wait(30, tk); S.t = 6; await tw({sun:1}, 400, tk); await wait(500, tk);
+      await tw({t:18}, 6000, tk, 'lin'); await wait(600, tk); await tw({sun:0}, 400, tk);
+      cap('日の出の位置はどこ？'); }},
+  S7(1, '28', '1時間ごとの間かく 29・28・27・28・28 mm → 平均約28 mm。', [['表の a〜f の間かくを見よう（1時間ごとの記録）', 2200]]),
+  S7(2, '98', '表の「日の出の位置〜a」は 98 mm。', [['日の出の位置から a 点までの長さは？', 2200]]),
+  S7(3, '3.5', '98 ÷ 28 ＝ 3.5 時間（3時間30分）。', [['98 mm を、1時間に 28 mm ずつ進むと…', 2200]]),
+  S7(4, '9時30分', 'a 点は、記録を始めた 9時30分。', [['a 点は、いつ記録した点？', 2000]]),
+  S7(5, '6時0分', '9時30分 − 3時間30分 ＝ 6時0分。', [['a 点の時刻から、3.5時間（3時間30分）さかのぼると…', 2200]]),
+  { t:'(8)', q:() => 'この日は、次のア〜ウのうちいつごろか。<br><span style="font-size:13px">ア 夏至のころ　イ 冬至のころ　ウ 秋分のころ</span>', a:'ウ（秋分のころ）', w:'日の出が真東（E）、日の入りが真西（B）で、日の出6時ごろ。昼と夜の長さがほぼ同じ → 春分・秋分のころ。', rc:'ウ 秋分のころ', rev:{},
+    async run(tk){ base(Object.assign({line:1, ext:1}, ALLD)); cap('この日は真東から出て、真西にしずむ'); await wait(1800, tk);
+      cap('夏至・冬至の道すじと比べると…'); await tw({sea:1}, 900, tk); await wait(1800, tk); cap('この日はいつごろ？'); }},
+  { t:'(9)', q:() => '同じ日に、赤道上の地点で太陽の動きを調べると、どのようになると考えられるか。透明半球上に、太陽の動く道すじをかけ。', a:'真東（E）から出て、天頂（H）を通り、真西（B）にしずむ（地平線に垂直な道すじ）', w:'赤道上（緯度0°）では、春分・秋分の日の太陽は地平線に垂直にのぼり、真上を通る。', rc:'E → H → B（地平線に垂直）', rev:{eq:1},
+    async run(tk){ base(Object.assign({line:1, ext:1}, ALLD)); cap('北緯34°では、道すじは南へかたむいている'); await wait(1800, tk);
+      cap('緯度が低くなるほど、道すじは立ち上がっていく'); await wait(1800, tk); cap('赤道上（緯度0°）では、どんな道すじになる？'); }},
+];
+function draw(){ svg.innerHTML = scene() + board(); }
+(function loop(){ if(S) draw(); requestAnimationFrame(loop); })();
+let started = false;
+function play(){ token++; Q[tab].run(token).catch(() => {}); }
+function render(){
+  $('tabs').innerHTML = Q.map((x, i) =>
+    `<button role="tab" aria-selected="${i === tab}" class="${shown.has(i) ? 'done' : ''}" data-i="${i}">${x.t}</button>`).join('');
+  const x = Q[tab];
+  $('q').innerHTML = `<span class="no">${x.n || x.t}</span>${x.q()}`;
+  if(shown.has(tab)){
+    $('rv').className = 'reveal';
+    $('rv').innerHTML = `<span class="a">${x.a}</span><span class="why">${x.w}</span>`;
+    $('next').textContent = tab < Q.length - 1 ? `次へ：${Q[tab + 1].t} ▶` : `${Q[0].t} にもどる`;
+  } else {
+    $('rv').className = 'reveal wait';
+    $('rv').textContent = started ? 'アニメを見て考えよう。「次へ」で答えが出ます。' : 'まず問題を読もう。「次へ」でアニメが始まります。';
+    $('next').textContent = started ? '次へ（答えを見る）' : '次へ（アニメを見る）';
+  }
+}
+function preview(){
+  token++;
+  Q[tab].run(token).catch(() => {});
+  token++;
+  cap('問題を読んだら「次へ」を押そう。アニメが始まります');
+}
+function reveal(){
+  const x = Q[tab], tk = ++token;
+  skip = true;
+  x.run(tk).finally(() => { skip = false; }).then(() => {
+    if(tk !== token) return;
+    cap(`答え：${x.rc}`);
+    tw(Object.assign({ans:1}, x.rev), 900, tk).catch(() => {});
+  }).catch(() => {});
+}
+$('next').onclick = () => {
+  if(!started){ started = true; render(); play(); }
+  else if(!shown.has(tab)){ shown.add(tab); render(); reveal(); }
+  else go((tab + 1) % Q.length);
+};
+function go(i){ tab = i; shown.delete(i); started = false; render(); preview(); }
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) go(+b.dataset.i); });
+$('play').onclick = () => { if(!started){ started = true; render(); } play(); };
+function fixAnsHeight(){
+  const box = document.querySelector('.ans'), keep = new Set(shown), t0 = tab;
+  box.style.minHeight = '';
+  let h = 0;
+  Q.forEach((_, i) => { tab = i; shown.add(i); render(); h = Math.max(h, box.offsetHeight); });
+  shown.clear(); keep.forEach(i => shown.add(i));
+  tab = t0; render();
+  box.style.minHeight = h + 'px';
+}
+addEventListener('resize', fixAnsHeight);
+document.fonts && document.fonts.ready.then(fixAnsHeight);
+render(); fixAnsHeight();
+preview();
+})();
+</script>
+<!-- autofit: 画面サイズに合わせて全体を拡大（スマホは今まで通り、タブレットは画面いっぱい） -->
+<script>
+(() => {
+  const root = document.documentElement;
+  const MIN_W = 600;   // これより狭い画面（スマホ）は拡大しない
+  const BASE_W = 360;  // 拡大後も、ページの横幅はこれ以上を保つ
+  const overflows = () => {
+    const y = scrollY;
+    scrollTo(0, 1e6);
+    const o = scrollY > 1;
+    scrollTo(0, y);
+    return o;
+  };
+  function fit(){
+    const W = innerWidth, H = innerHeight;
+    root.style.zoom = '';
+    if(W < MIN_W || !('zoom' in root.style)) return;
+    let lo = 1, hi = Math.max(1, W / BASE_W);
+    root.style.zoom = hi;
+    if(!overflows()) return;
+    for(let i = 0; i < 9; i++){
+      const m = (lo + hi) / 2;
+      root.style.zoom = m;
+      if(overflows()) hi = m; else lo = m;
+    }
+    root.style.zoom = Math.max(1, lo * 0.95);
+    scrollTo(0, 0);
+  }
+  let raf = 0;
+  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTimeout(fit, 0)); };
+  addEventListener('resize', later);
+  addEventListener('orientationchange', later);
+  fit();
+  document.fonts && document.fonts.ready.then(later);
+  setTimeout(later, 400);
+})();
+</script>
+
+</body></html>

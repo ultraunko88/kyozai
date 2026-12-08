@@ -1,0 +1,590 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>中2 p24 問3 グラフと連立方程式〔一次関数〕</title>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap">
+<style>
+/* 方眼ノートの左に座標平面、右に一歩ずつの説明。スマホでは縦に積む */
+:root {
+  --bg: #eef2f4;
+  --paper: #ffffff;
+  --grid: #c4d3de;
+  --axis: #23303a;
+  --fg: #1d2730;
+  --muted: #5a6873;
+  --line: #d6dfe5;
+  --btn: #23303a;
+  --btn-fg: #ffffff;
+  --c-a: #1c66c9;
+  --c-i: #cf3f23;
+  --c-u: #0f8559;
+  --c-e: #8338b8;
+  --hi: #e0a100;
+  --hi-soft: #fff4cf;
+  --f-body: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --f-math: "STIX Two Text", "Times New Roman", serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161b; --paper: #182029; --grid: #2d3b48; --axis: #d4dde4; --fg: #e5ebf0; --muted: #9aa7b2;
+    --line: #2b3742; --btn: #e5ebf0; --btn-fg: #11161b;
+    --c-a: #6aa6ff; --c-i: #ff7c5e; --c-u: #4fcf98; --c-e: #c48bff; --hi: #ffd04a; --hi-soft: #3a3214;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161b; --paper: #182029; --grid: #2d3b48; --axis: #d4dde4; --fg: #e5ebf0; --muted: #9aa7b2;
+  --line: #2b3742; --btn: #e5ebf0; --btn-fg: #11161b;
+  --c-a: #6aa6ff; --c-i: #ff7c5e; --c-u: #4fcf98; --c-e: #c48bff; --hi: #ffd04a; --hi-soft: #3a3214;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 16px; line-height: 1.75; }
+.wrap {
+  max-width: 1100px; margin: 0 auto;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 16px;
+}
+header h1 { font-size: 1.5rem; margin: 0; text-wrap: balance; font-weight: 700; }
+header p { margin: 4px 0 0; color: var(--muted); font-size: .92rem; }
+.badge { display: inline-block; border: 2px solid var(--fg); border-radius: 6px; padding: 0 8px; margin-right: 8px; font-weight: 700; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  font: inherit; font-size: .9rem; cursor: pointer; border-radius: 999px; padding: 4px 14px;
+  background: var(--paper); color: var(--fg); border: 1.5px solid var(--line);
+}
+.chip[aria-current="true"] { border-color: var(--fg); font-weight: 700; }
+.chip .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+
+.main { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 860px) {
+  .main { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; }
+  .stage-col { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); }
+}
+.stage-col, .text-col { min-width: 0; display: grid; gap: 12px; }
+.board { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+svg#plane { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }
+svg text { font-family: var(--f-math); fill: var(--fg); }
+svg .tick { font-size: 11px; fill: var(--muted); }
+svg .lbl { font-size: 14px; font-weight: 600; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+svg .tag { font-family: var(--f-body); font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+svg .tagname { font-family: var(--f-body); font-size: 13px; font-weight: 700; fill: var(--paper); stroke: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; font-size: .9rem; padding: 4px 8px 2px; min-height: 1.6em; }
+.legend span { white-space: nowrap; }
+.legend .sw { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls button {
+  font: inherit; font-size: .95rem; cursor: pointer; border-radius: 10px; padding: 8px 16px;
+  border: 1.5px solid var(--btn); background: transparent; color: var(--fg);
+}
+.controls button.primary { background: var(--btn); color: var(--btn-fg); font-weight: 700; }
+.controls button:disabled { opacity: .35; cursor: default; }
+.controls button:focus-visible, .chip:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
+.controls .count { margin-left: auto; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--fg); width: 0; transition: width .3s; }
+
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+.card .sec { font-size: .85rem; font-weight: 700; letter-spacing: .05em; }
+.card h2 { font-size: 1.3rem; margin: 2px 0 10px; text-wrap: balance; }
+.card p { margin: 0 0 10px; }
+.card p:last-child { margin-bottom: 0; }
+.m { font-family: var(--f-math); font-size: 1.08em; white-space: nowrap; }
+.m i { font-style: italic; }
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: .8em; line-height: 1.05; margin: 0 1px; }
+.frac > span:first-child { border-bottom: 1px solid currentColor; padding: 0 2px; }
+.eqs { display: grid; gap: 4px; margin: 6px 0 14px; padding: 10px 14px; border-left: 3px solid var(--line); }
+.eqs div { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.eqs .m { font-size: 1.25em; }
+.eqs small { color: var(--muted); font-size: .85rem; }
+.pill { display: inline-block; border-radius: 6px; padding: 0 8px; margin: 0 4px 4px 0; font-weight: 700; border: 1.5px solid currentColor; }
+.problem { border: 1.5px dashed var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+.problem ol { margin: 4px 0 8px; padding-left: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; }
+.brace { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; margin: 4px 0; }
+.brace .b { font-size: 2.6em; line-height: 1; font-family: var(--f-math); }
+.brace .rows { display: grid; line-height: 1.5; }
+table.vals { border-collapse: collapse; margin: 6px 0 12px; font-family: var(--f-math); font-variant-numeric: tabular-nums; }
+table.vals th, table.vals td { border: 1px solid var(--line); padding: 2px 14px; text-align: center; }
+table.vals th { font-style: italic; font-weight: 400; }
+.note { background: var(--hi-soft); border-radius: 8px; padding: 8px 12px; font-size: .95rem; }
+.ok { font-weight: 700; color: var(--c-u); }
+.answer { border: 2.5px solid var(--hi); border-radius: 10px; padding: 10px 14px; font-size: 1.15rem; font-weight: 700; text-align: center; }
+ul.sum { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 6px; }
+ul.sum li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+
+.prob { background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: .95rem; line-height: 1.5; }
+.controls .short, .chip .short { display: none; }
+
+/* スマホ縦: 1画面に収める（問題 → グラフ → 解説 → ボタン） */
+@media (max-width: 859px) {
+  html { height: 100%; box-sizing: border-box; }
+  body { height: 100%; margin: 0; overflow: hidden; font-size: 14.5px; line-height: 1.6; }
+  .wrap { height: 100%; box-sizing: border-box; padding-block: 8px; gap: 6px; display: flex; flex-direction: column; }
+  header { display: none; }
+  .legend { display: none; }
+  .card .sec { display: none; }
+  .badge { padding: 0 6px; margin-right: 6px; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; gap: 6px; flex: none; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { font-size: .8rem; padding: 2px 10px; white-space: nowrap; flex: none; }
+  .main { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; }
+  .stage-col, .text-col { display: contents; }
+  .prob { order: 1; flex: none; font-size: .88rem; padding: 4px 10px; }
+  .board { order: 2; flex: none; padding: 4px; border-radius: 10px; }
+  svg#plane { height: min(36svh, 92vw); width: auto; max-width: 100%; }
+  .legend { font-size: .75rem; gap: 2px 10px; padding: 0 4px; min-height: 0; }
+  .card { order: 3; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 14px; }
+  .card h2 { font-size: 1.05rem; margin: 0 0 6px; }
+  .card .sec { font-size: .75rem; }
+  .card p { margin-bottom: 6px; }
+  .eqs { margin: 2px 0 8px; padding: 4px 10px; }
+  .eqs .m { font-size: 1.12em; }
+  .note { padding: 5px 10px; font-size: .88rem; }
+  .problem { padding: 6px 10px; margin-bottom: 6px; }
+  table.vals { margin: 2px 0 6px; }
+  table.vals th, table.vals td { padding: 0 10px; }
+  .answer { padding: 6px 10px; font-size: 1.05rem; }
+  .controls { order: 4; flex: none; flex-wrap: nowrap; gap: 6px; }
+  .controls button { flex: 1 1 0; padding: 8px 4px; font-size: .88rem; white-space: nowrap; }
+  .controls button.primary { flex-grow: 1.4; }
+  .controls .count { display: none; }
+  .controls .long, .chip .long { display: none; }
+  .controls .short, .chip .short { display: inline; }
+  .chip { flex: 1 1 auto; text-align: center; }
+  .bar { order: 5; flex: none; }
+}
+
+/* アニメーション */
+.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw var(--dur, .8s) ease-in-out forwards; animation-delay: var(--dl, 0s); }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.pop { transform-box: fill-box; transform-origin: center; animation: pop .45s cubic-bezier(.3,1.6,.6,1) backwards; animation-delay: var(--dl, 0s); }
+@keyframes pop { from { transform: scale(0); opacity: 0; } }
+.fade { animation: fade .5s ease backwards; animation-delay: var(--dl, 0s); }
+@keyframes fade { from { opacity: 0; } }
+.ring { transform-box: fill-box; transform-origin: center; animation: ring 1.6s ease-out infinite; animation-delay: var(--dl, 0s); opacity: 0; }
+@keyframes ring { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(2.4); opacity: 0; } }
+g.lineg { transition: opacity .5s; }
+g.lineg.faint { opacity: .15; }
+.card.enter { animation: fade .35s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .draw, .pop, .fade, .card.enter { animation: none; stroke-dashoffset: 0; }
+  .ring { animation: none; opacity: .5; }
+}
+
+/* land-fit */@media (orientation:landscape) and (min-width:700px) and (max-height:900px){svg#plane{max-height:calc(100svh - 190px);width:auto;max-width:100%}.wrap{padding-block:6px}}
+
+.askq{display:block;width:max-content;max-width:100%;border:2px dashed #e0559a;color:#c2307a;background:color-mix(in srgb,#e0559a 8%,transparent);border-radius:10px;padding:2px 10px;margin:8px 0 0;font-weight:700;font-size:15px}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>方程式のグラフと連立方程式</h1>
+    <p>問題を読んだら「次へ」で一歩ずつ進みます。「自動」でも見られます。</p>
+  </header>
+
+  <nav class="chips" id="chips" aria-label="問題の部分"></nav>
+
+  <div class="main">
+    <div class="stage-col">
+      <div class="prob" id="prob"></div>
+      <div class="board">
+        <svg id="plane" viewBox="0 0 400 400" role="img" aria-label="座標平面">
+          <g id="gridg"></g>
+          <g id="stage"></g>
+        </svg>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="controls">
+        <button id="reset" type="button">最初</button>
+        <button id="play" type="button">自動</button>
+        <button id="prev" type="button">戻る</button>
+        <button id="next" type="button" class="primary">次へ</button>
+        <span class="count" id="count"></span>
+      </div>
+      <div class="bar"><i id="barfill"></i></div>
+    </div>
+    <div class="text-col">
+      <article class="card" id="card" aria-live="polite"></article>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const U = 34, O = 200;
+  const X = x => O + x * U, Y = y => O - y * U;
+  const stage = document.getElementById("stage");
+  const gridg = document.getElementById("gridg");
+
+  const LINES = {
+    a: { name: "ア", color: "var(--c-a)", eq: "$2x + y = 3$" },
+    i: { name: "イ", color: "var(--c-i)", eq: "$2y - x = -4$" },
+    u: { name: "ウ", color: "var(--c-u)", eq: "$3y = 12$" },
+    e: { name: "エ", color: "var(--c-e)", eq: "$2x + 8 = 0$" }
+  };
+  const SECS = [
+    { id: "q", label: "問題", prob: "(1) 4つの方程式のグラフをかく　(2) 連立方程式をグラフで解く" },
+    { id: "a", label: "(1)ア", short: "(1)ア", color: "var(--c-a)", prob: "(1)(ア) $2x + y = 3$ のグラフをかけ" },
+    { id: "i", label: "(1)イ", short: "(1)イ", color: "var(--c-i)", prob: "(1)(イ) $2y - x = -4$ のグラフをかけ" },
+    { id: "u", label: "(1)ウ", short: "(1)ウ", color: "var(--c-u)", prob: "(1)(ウ) $3y = 12$ のグラフをかけ" },
+    { id: "e", label: "(1)エ", short: "(1)エ", color: "var(--c-e)", prob: "(1)(エ) $2x + 8 = 0$ のグラフをかけ" },
+    { id: "s", label: "(2)", short: "(2)", color: "var(--hi)", prob: "(2) (ア)(イ)の連立方程式の解をグラフから求めよ" }
+  ];
+
+  // 数式: $...$ の中を数式の書体にする
+  function M(html) {
+    return html.replace(/\$([^$]+)\$/g, (_, s) => {
+      s = s.replace(/-/g, "−").replace(/[xy]/g, v => `<i>${v}</i>`)
+           .replace(/1\/2/g, '<span class="frac"><span>1</span><span>2</span></span>');
+      return `<span class="m">${s}</span>`;
+    });
+  }
+
+  // ---------- 方眼 ----------
+  function mk(parent, tag, attrs) {
+    const el = document.createElementNS(NS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    parent.appendChild(el);
+    return el;
+  }
+  (function drawGrid() {
+    for (let k = -5; k <= 5; k++) {
+      mk(gridg, "line", { x1: X(k), y1: Y(-5), x2: X(k), y2: Y(5), stroke: "var(--grid)", "stroke-width": 1 });
+      mk(gridg, "line", { x1: X(-5), y1: Y(k), x2: X(5), y2: Y(k), stroke: "var(--grid)", "stroke-width": 1 });
+    }
+    mk(gridg, "line", { x1: X(-5.6), y1: Y(0), x2: X(5.6), y2: Y(0), stroke: "var(--axis)", "stroke-width": 1.6 });
+    mk(gridg, "line", { x1: X(0), y1: Y(-5.6), x2: X(0), y2: Y(5.6), stroke: "var(--axis)", "stroke-width": 1.6 });
+    mk(gridg, "path", { d: `M${X(5.6)} ${Y(0)} l-8 -4 v8 z`, fill: "var(--axis)" });
+    mk(gridg, "path", { d: `M${X(0)} ${Y(5.6)} l-4 8 h8 z`, fill: "var(--axis)" });
+    const tx = mk(gridg, "text", { x: X(5.75), y: Y(0) + 5, "font-style": "italic", "font-size": 16 }); tx.textContent = "x";
+    const ty = mk(gridg, "text", { x: X(0) + 9, y: Y(5.45) + 4, "font-style": "italic", "font-size": 16, "text-anchor": "start" }); ty.textContent = "y";
+    const to = mk(gridg, "text", { x: X(0) - 4, y: Y(0) + 14, "text-anchor": "end", "font-size": 13 }); to.textContent = "O";
+    for (let k = -5; k <= 5; k++) {
+      if (!k) continue;
+      const t1 = mk(gridg, "text", { x: X(k), y: Y(0) + 13, "text-anchor": "middle", class: "tick" });
+      t1.textContent = String(k).replace("-", "−");
+      const t2 = mk(gridg, "text", { x: X(0) - 4, y: Y(k) + 4, "text-anchor": "end", class: "tick" });
+      t2.textContent = String(k).replace("-", "−");
+    }
+  })();
+
+  // ---------- 描画ヘルパー ----------
+  // ctx.anim が true のときだけアニメーションのクラスを付ける
+  function put(ctx, tag, attrs, opt = {}) {
+    const el = mk(opt.parent || stage, tag, attrs);
+    if (ctx.anim && opt.cls) {
+      el.classList.add(opt.cls);
+      el.style.setProperty("--dl", (opt.delay || 0) + "s");
+      if (opt.dur) el.style.setProperty("--dur", opt.dur + "s");
+    }
+    if (opt.temp !== false && !opt.parent) { el.classList.add("temp"); el.dataset.sec = ctx.sec; }
+    return el;
+  }
+  const fmt = n => String(n).replace("-", "−");
+  function point(ctx, x, y, color, delay, label, pos = "r", opts = {}) {
+    put(ctx, "circle", { cx: X(x), cy: Y(y), r: opts.r || 5.5, fill: color, stroke: "var(--paper)", "stroke-width": 2 }, { cls: "pop", delay, temp: opts.temp });
+    if (label) {
+      const off = { r: [9, 4, "start"], l: [-9, 4, "end"], u: [0, -10, "middle"], d: [0, 18, "middle"], ur: [7, -8, "start"], dr: [7, 15, "start"], ul: [-7, -8, "end"], dl: [-7, 15, "end"] }[pos];
+      const t = put(ctx, "text", { x: X(x) + off[0], y: Y(y) + off[1], "text-anchor": off[2], class: "lbl", fill: color }, { cls: "fade", delay: delay + .15, temp: opts.temp });
+      t.textContent = label === true ? `(${fmt(x)}, ${fmt(y)})` : label;
+    }
+  }
+  function arrow(ctx, x1, y1, x2, y2, color, delay, label, lpos) {
+    const dur = .55;
+    put(ctx, "path", { d: `M${X(x1)} ${Y(y1)} L${X(x2)} ${Y(y2)}`, pathLength: 1, stroke: color, "stroke-width": 2.5, fill: "none", "stroke-linecap": "round" }, { cls: "draw", delay, dur });
+    const ang = Math.atan2(Y(y2) - Y(y1), X(x2) - X(x1));
+    const hx = X(x2), hy = Y(y2), s = 8;
+    const p = [[hx, hy], [hx - s * Math.cos(ang - .45), hy - s * Math.sin(ang - .45)], [hx - s * Math.cos(ang + .45), hy - s * Math.sin(ang + .45)]];
+    put(ctx, "polygon", { points: p.map(q => q.join(",")).join(" "), fill: color }, { cls: "fade", delay: delay + dur - .1 });
+    if (label) {
+      const mx = (X(x1) + X(x2)) / 2, my = (Y(y1) + Y(y2)) / 2;
+      const off = { u: [0, -7, "middle"], d: [0, 16, "middle"], r: [7, 4, "start"], l: [-7, 4, "end"] }[lpos];
+      const t = put(ctx, "text", { x: mx + off[0], y: my + off[1], "text-anchor": off[2], class: "tag", fill: color }, { cls: "fade", delay: delay + .2 });
+      t.textContent = label;
+    }
+  }
+  function line(ctx, id, x1, y1, x2, y2, tagAt, delay = .1, dur = 1.3) {
+    const L = LINES[id];
+    const g = mk(stage, "g", { class: "lineg", "data-line": id });
+    put(ctx, "path", { d: `M${X(x1)} ${Y(y1)} L${X(x2)} ${Y(y2)}`, pathLength: 1, stroke: L.color, "stroke-width": 3.2, fill: "none", "stroke-linecap": "round" }, { parent: g, cls: "draw", delay, dur });
+    const tg = mk(g, "g", {});
+    if (ctx.anim) { tg.classList.add("pop"); tg.style.setProperty("--dl", (delay + dur - .1) + "s"); }
+    mk(tg, "circle", { cx: X(tagAt[0]), cy: Y(tagAt[1]), r: 11, fill: L.color });
+    const t = mk(tg, "text", { x: X(tagAt[0]), y: Y(tagAt[1]) + 4.5, "text-anchor": "middle", class: "tagname" });
+    t.textContent = L.name;
+  }
+
+  // ---------- ステップ ----------
+  const eqs = rows => `<div class="eqs">${rows.map(([m, s]) => `<div>${m}${s ? `<small>${s}</small>` : ""}</div>`).join("")}</div>`;
+
+  const steps = [
+    { sec: "q", title: "問題を確認しよう",
+      html: `<div class="problem">
+          <p><strong>(1)</strong> 次の方程式のグラフをかけ。</p>
+          <ol><li>(ア) $2x + y = 3$</li><li>(イ) $2y - x = -4$</li><li>(ウ) $3y = 12$</li><li>(エ) $2x + 8 = 0$</li></ol>
+          <p><strong>(2)</strong> 連立方程式
+          <span class="brace"><span class="b">{</span><span class="rows"><span>$2x + y = 3$ ……(ア)</span><span>$2y - x = -4$ ……(イ)</span></span></span>
+          の解を、(1)のグラフを使って求めよ。</p></div>
+        <p>二元一次方程式のグラフは<strong>直線</strong>になります。</p>`,
+      draw() {} },
+
+    // ---- (ア)
+    { sec: "a", title: "y について解こう",
+      html: `${eqs([["$2x + y = 3$"], ["$y = -2x + 3$", "← $2x$ を移項"]])}
+        <p>一次関数 $y = ax + b$ の形になりました。</p>
+        <p><span class="pill" style="color:var(--c-a)">傾き −2</span><span class="pill" style="color:var(--c-a)">切片 3</span></p>`,
+      draw() {} },
+    { sec: "a", title: "切片 3 → 点 (0, 3) をとる",
+      html: `<p><strong>切片</strong>は、グラフが $y$ 軸と交わる点の $y$ 座標です。</p>
+        <p>だから $y$ 軸上の 3 の点 $(0, 3)$ をとります。</p>`,
+      draw(c) { point(c, 0, 3, "var(--c-a)", .2, true, "l"); } },
+    { sec: "a", title: "傾き −2 で次の点へ",
+      html: `<p>傾き $-2$ は「$x$ が 1 増えると $y$ は 2 <strong>減る</strong>」。</p>
+        <p>$(0, 3)$ から<strong>右へ1、下へ2</strong> → $(1, 1)$<br>もう一度 → $(2, -1)$</p>
+        <p class="note">傾きがマイナスなら「下へ」。右下がりの直線です。</p>`,
+      dur: 7000,
+      draw(c) {
+        point(c, 0, 3, "var(--c-a)", 0, true, "l");
+        arrow(c, 0, 3, 1, 3, "var(--c-a)", .3, "右へ1", "u");
+        arrow(c, 1, 3, 1, 1, "var(--c-a)", 1.0, "下へ2", "r");
+        point(c, 1, 1, "var(--c-a)", 1.6, true, "r");
+        arrow(c, 1, 1, 2, 1, "var(--c-a)", 2.3);
+        arrow(c, 2, 1, 2, -1, "var(--c-a)", 3.0);
+        point(c, 2, -1, "var(--c-a)", 3.6, true, "r");
+      } },
+    { sec: "a", title: "点を結んで直線を引く",
+      html: `<p>点を通るようにまっすぐ線をのばせば、(ア) のグラフの完成です。</p>
+        <p class="note">確かめ: $(2, -1)$ を代入すると $2 × 2 + (-1) = 3$ <span class="ok">✓</span></p>`,
+      draw(c) { line(c, "a", -1, 5, 4, -5, [3.55, -4.3]); } },
+
+    // ---- (イ)
+    { sec: "i", title: "y について解こう",
+      html: `${eqs([["$2y - x = -4$"], ["$2y = x - 4$", "← $-x$ を移項"], ["$y = 1/2x - 2$", "← 両辺を 2 でわる"]])}
+        <p class="note">$x$ と $-4$ の<strong>両方</strong>を 2 でわるのを忘れずに。</p>
+        <p><span class="pill" style="color:var(--c-i)">傾き ½</span><span class="pill" style="color:var(--c-i)">切片 −2</span></p>`,
+      draw() {} },
+    { sec: "i", title: "切片 −2 → 点 (0, −2) をとる",
+      html: `<p>切片が $-2$ なので、$y$ 軸上の $-2$ の点 $(0, -2)$ をとります。</p>`,
+      draw(c) { point(c, 0, -2, "var(--c-i)", .2, true, "l"); } },
+    { sec: "i", title: "傾き ½ で次の点へ",
+      html: `<p>傾き $1/2$ は「$x$ が <strong>2</strong> 増えると $y$ は <strong>1</strong> 増える」と考えると、方眼の点にのります。</p>
+        <p>$(0, -2)$ から<strong>右へ2、上へ1</strong> → $(2, -1)$<br>もう一度 → $(4, 0)$</p>`,
+      dur: 8000,
+      draw(c) {
+        point(c, 0, -2, "var(--c-i)", 0, true, "l");
+        arrow(c, 0, -2, 2, -2, "var(--c-i)", .3, "右へ2", "d");
+        arrow(c, 2, -2, 2, -1, "var(--c-i)", 1.0, "上へ1", "r");
+        point(c, 2, -1, "var(--c-i)", 1.5, true, "ul");
+        arrow(c, 2, -1, 4, -1, "var(--c-i)", 2.2);
+        arrow(c, 4, -1, 4, 0, "var(--c-i)", 2.9);
+        point(c, 4, 0, "var(--c-i)", 3.4, true, "ul");
+      } },
+    { sec: "i", title: "点を結んで直線を引く",
+      html: `<p>点を通るように線をのばせば、(イ) のグラフの完成。右上がりの直線です。</p>
+        <p class="note">確かめ: $(4, 0)$ を代入すると $2 × 0 - 4 = -4$ <span class="ok">✓</span></p>`,
+      draw(c) { line(c, "i", -5, -4.5, 5, 0.5, [4.55, 1.15]); } },
+
+    // ---- (ウ)
+    { sec: "u", title: "3y = 12 はどんな式？",
+      html: `${eqs([["$3y = 12$"], ["$y = 4$", "← 両辺を 3 でわる"]])}
+        <p>$x$ がない → <strong>$x$ がどんな値でも $y$ はいつも 4</strong></p>
+        <table class="vals"><tr><th>x</th><td>…</td><td>−2</td><td>0</td><td>3</td><td>…</td></tr><tr><th>y</th><td>…</td><td>4</td><td>4</td><td>4</td><td>…</td></tr></table>`,
+      draw(c) {
+        point(c, -2, 4, "var(--c-u)", .3, true, "u");
+        point(c, 0, 4, "var(--c-u)", .9, true, "ur");
+        point(c, 3, 4, "var(--c-u)", 1.5, true, "u");
+      } },
+    { sec: "u", title: "x 軸に平行な直線",
+      html: `<p>$y$ 座標が 4 の点を集めると<strong>横の直線</strong>になります。</p>
+        <p>$(0, 4)$ を通り、<strong>$x$ 軸に平行な直線</strong>です。</p>
+        <p class="note">$y = 4$ でも縦の線ではありません。まちがえやすいので注意！</p>`,
+      draw(c) {
+        point(c, -2, 4, "var(--c-u)", 0, true, "u");
+        point(c, 0, 4, "var(--c-u)", 0, true, "ur");
+        point(c, 3, 4, "var(--c-u)", 0, true, "u");
+        [-5, -4, -3, -1, 1, 2, 4, 5].forEach((x, k) => point(c, x, 4, "var(--c-u)", .2 + k * .08, null, null, { r: 3.5 }));
+        line(c, "u", -5, 4, 5, 4, [4.55, 4.6], 1.0, 1.1);
+      } },
+
+    // ---- (エ)
+    { sec: "e", title: "2x + 8 = 0 はどんな式？",
+      html: `${eqs([["$2x + 8 = 0$"], ["$2x = -8$", "← 8 を移項"], ["$x = -4$", "← 両辺を 2 でわる"]])}
+        <p>$y$ がない → <strong>$y$ がどんな値でも $x$ はいつも $-4$</strong></p>
+        <table class="vals"><tr><th>x</th><td>…</td><td>−4</td><td>−4</td><td>−4</td><td>…</td></tr><tr><th>y</th><td>…</td><td>−3</td><td>0</td><td>2</td><td>…</td></tr></table>`,
+      draw(c) {
+        point(c, -4, -3, "var(--c-e)", .3, true, "r");
+        point(c, -4, 0, "var(--c-e)", .9, true, "ur");
+        point(c, -4, 2, "var(--c-e)", 1.5, true, "r");
+      } },
+    { sec: "e", title: "y 軸に平行な直線",
+      html: `<p>$x$ 座標が $-4$ の点を集めると<strong>縦の直線</strong>になります。</p>
+        <p>$(-4, 0)$ を通り、<strong>$y$ 軸に平行な直線</strong>です。</p>`,
+      draw(c) {
+        point(c, -4, -3, "var(--c-e)", 0, true, "r");
+        point(c, -4, 0, "var(--c-e)", 0, true, "ur");
+        point(c, -4, 2, "var(--c-e)", 0, true, "r");
+        [-5, -4, -2, -1, 1, 3, 4, 5].forEach((y, k) => point(c, -4, y, "var(--c-e)", .2 + k * .08, null, null, { r: 3.5 }));
+        line(c, "e", -4, -5, -4, 5, [-4.6, -4.55], 1.0, 1.1);
+      } },
+    { sec: "e", title: "(1) の4本がそろった",
+      html: `<ul class="sum">
+          <li><span class="pill" style="color:var(--c-a)">ア</span>$y = -2x + 3$　右下がり</li>
+          <li><span class="pill" style="color:var(--c-i)">イ</span>$y = 1/2x - 2$　右上がり</li>
+          <li><span class="pill" style="color:var(--c-u)">ウ</span>$y = 4$　横（$x$ 軸に平行）</li>
+          <li><span class="pill" style="color:var(--c-e)">エ</span>$x = -4$　縦（$y$ 軸に平行）</li>
+        </ul>
+        <p class="note"><strong>「$y =$ 数」は横</strong>、<strong>「$x =$ 数」は縦</strong>。</p>`,
+      draw() {} },
+
+    // ---- (2)
+    { sec: "s", title: "解はグラフのどこ？",
+      focus: ["a", "i"],
+      html: `<p>連立方程式の解は、(ア) と (イ) を<strong>両方とも</strong>成り立たせる $x$, $y$ の組。</p>
+        <p>それは両方のグラフ上にある点、つまり<strong>2直線の交点</strong>です。</p>`,
+      draw() {} },
+    { sec: "s", title: "交点の座標を読む",
+      focus: ["a", "i"],
+      html: `<p>交点から $x$ 軸、$y$ 軸へたどると、$x = 2$, $y = -1$。交点は $(2, -1)$ です。</p>
+        <p class="note">(ア) をかくときも (イ) をかくときも、$(2, -1)$ を通っていましたね。</p>`,
+      draw(c) {
+        const ring = put(c, "circle", { cx: X(2), cy: Y(-1), r: 9, fill: "none", stroke: "var(--hi)", "stroke-width": 3 }, { temp: false });
+        ring.classList.add("ring");
+        put(c, "path", { d: `M${X(2)} ${Y(-1)} V${Y(0)}`, stroke: "var(--hi)", "stroke-width": 2.5, "stroke-dasharray": "5 4", fill: "none" }, { cls: "fade", delay: .8, temp: false });
+        put(c, "path", { d: `M${X(2)} ${Y(-1)} H${X(0)}`, stroke: "var(--hi)", "stroke-width": 2.5, "stroke-dasharray": "5 4", fill: "none" }, { cls: "fade", delay: 1.3, temp: false });
+        point(c, 2, -1, "var(--hi)", .2, "(2, −1)", "dr", { r: 7, temp: false });
+      } },
+    { sec: "s", title: "答えを確かめよう",
+      focus: ["a", "i"],
+      html: `${eqs([["(ア) $2 × 2 + (-1) = 3$", '<span class="ok">✓</span>'], ["(イ) $2 × (-1) - 2 = -4$", '<span class="ok">✓</span>']])}
+        <div class="answer">答え　${"$x = 2$, $y = -1$"}</div>`,
+      draw() {} }
+  ];
+  steps.forEach(s => { s.html = M(s.html); });
+
+  // ---------- 表示 ----------
+  let cur = 0, timer = null;
+  const $ = id => document.getElementById(id);
+  const chips = $("chips");
+  SECS.forEach(s => {
+    if (s.id === "q") return;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.dataset.sec = s.id;
+    b.innerHTML = (s.color ? `<span class="dot" style="background:${s.color}"></span>` : "") + `<span class="long">${s.label}</span><span class="short">${s.short || s.label}</span>`;
+    b.addEventListener("click", () => { stop(); go(steps.findIndex(t => t.sec === s.id)); });
+    chips.appendChild(b);
+  });
+
+  function render(n, anim) {
+    stage.innerHTML = "";
+    for (let i = 0; i <= n; i++) steps[i].draw({ anim: anim && i === n, sec: steps[i].sec });
+    stage.querySelectorAll(".temp").forEach(el => { if (el.dataset.sec !== steps[n].sec) el.remove(); });
+    const focus = steps[n].focus;
+    stage.querySelectorAll("g.lineg").forEach(g => g.classList.toggle("faint", !!focus && !focus.includes(g.dataset.line)));
+
+    const drawn = [...stage.querySelectorAll("g.lineg")].map(g => g.dataset.line);
+    $("legend").innerHTML = drawn.length
+      ? drawn.map(id => `<span><i class="sw" style="background:${LINES[id].color}"></i>(${LINES[id].name}) ${M(LINES[id].eq)}</span>`).join("")
+      : '<span style="color:var(--muted)">ここにかいたグラフが並びます</span>';
+
+    const sec = SECS.find(s => s.id === steps[n].sec);
+    const card = $("card");
+    card.innerHTML = `<div class="sec" style="color:${sec.color || "var(--muted)"}">${sec.label}</div><h2>${M(steps[n].title)}</h2>${steps[n].html}`;
+    card.scrollTop = 0;
+    $("prob").innerHTML = M(sec.prob);
+    $("prob").hidden = sec.id === "q";
+    $("prob").style.borderColor = sec.color || "var(--line)";
+    card.classList.remove("enter"); void card.offsetWidth; if (anim) card.classList.add("enter");
+
+    chips.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-current", b.dataset.sec === steps[n].sec ? "true" : "false"));
+    $("prev").disabled = n === 0;
+    $("next").disabled = n === steps.length - 1;
+    $("count").textContent = `${n + 1} / ${steps.length}`;
+    $("barfill").style.width = ((n + 1) / steps.length * 100) + "%";
+  }
+  function go(n) { cur = Math.max(0, Math.min(steps.length - 1, n)); render(cur, true); }
+  function tick() {
+    if (cur >= steps.length - 1) { stop(); return; }
+    go(cur + 1);
+    timer = setTimeout(tick, steps[cur].dur || 6000);
+  }
+  function play() {
+    if (cur >= steps.length - 1) go(0);
+    $("play").textContent = "停止";
+    $("play").setAttribute("aria-pressed", "true");
+    timer = setTimeout(tick, steps[cur].dur || 4000);
+  }
+  function stop() {
+    clearTimeout(timer); timer = null;
+    $("play").textContent = "自動";
+    $("play").setAttribute("aria-pressed", "false");
+  }
+  $("next").addEventListener("click", () => { stop(); go(cur + 1); });
+  $("prev").addEventListener("click", () => { stop(); go(cur - 1); });
+  $("reset").addEventListener("click", () => { stop(); go(steps.findIndex(t => t.sec === steps[cur].sec)); });
+  $("play").addEventListener("click", () => timer ? stop() : play());
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight") { stop(); go(cur + 1); }
+    else if (e.key === "ArrowLeft") { stop(); go(cur - 1); }
+  });
+  render(0, false);
+})();
+</script>
+<script>/* pace3 */(function(){
+const SEL='#stage';let groups=[],ask=null,q=0,rel=new WeakSet(),nextWasDis=false;
+const C=()=>document.querySelector(SEL);
+const isAuto=()=>{const a=document.getElementById('auto')||document.getElementById('play');return !!a&&/停止/.test(a.textContent);};
+const dl=a=>{const t=a.effect.getTiming();return (+t.delay||0)/1000;};
+function clearAsk(){if(ask){ask.remove();ask=null;}}
+function compute(){q=0;const c=C();if(!c)return;
+  groups.forEach(G=>G.g.forEach(a=>{try{a.play();}catch(e){}}));groups=[];clearAsk();if(isAuto())return;
+  const an=document.getAnimations().filter(a=>a.effect&&a.effect.target&&!rel.has(a)&&a.playState!=='finished'&&(a.currentTime||0)<dl(a)*1000);
+  const txt=an.filter(a=>c.contains(a.effect.target)&&dl(a)>=0.5);
+  const cps=[...new Set(txt.map(a=>Math.round(dl(a)*10)/10))].sort((x,y)=>x-y);
+  const m=[];cps.forEach(v=>{if(!m.length||v-m[m.length-1]>0.35)m.push(v);});
+  an.forEach(a=>{if(dl(a)<(m[0]||1e9)-0.05)rel.add(a);});
+  if(!m.length)return;
+  m.forEach((v,i)=>{const hi=i+1<m.length?m[i+1]-0.05:1e9;groups.push({c:v,g:an.filter(a=>dl(a)>=v-0.05&&dl(a)<hi)});});
+  groups.forEach(G=>G.g.forEach(a=>{a.pause();a.currentTime=0;}));
+  placeAsk();
+  const nb=document.getElementById('next');nextWasDis=nb.disabled;nb.disabled=false;}
+function placeAsk(){clearAsk();if(!groups.length)return;const c=C();ask=document.createElement('div');ask.className='askq';ask.textContent='次はどうなる？';
+  let tg=null;for(const a of groups[0].g){const t=a.effect.target;if(c.contains(t)){let n=t;while(n.parentNode&&n.parentNode!==c)n=n.parentNode;if(n.parentNode===c&&(!tg||(tg.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_PRECEDING)))tg=n;}}
+  document.getElementById('card').appendChild(ask);}
+function reveal(){const G=groups.shift();G.g.forEach(a=>{rel.add(a);try{a.currentTime=G.c*1000;a.play();}catch(e){}});
+  if(!groups.length){clearAsk();document.getElementById('next').disabled=nextWasDis;}else placeAsk();}
+function sch(){if(!q)q=requestAnimationFrame(()=>requestAnimationFrame(compute));}
+new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n!==ask&&n.nodeType===1)))sch();}).observe(document.body,{subtree:true,childList:true});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t)return;
+  if(t.id==='next'&&groups.length){e.stopPropagation();e.preventDefault();reveal();return;}
+  if((t.id==='auto'||t.id==='play')&&groups.length){while(groups.length)reveal();}},true);
+sch();})();</script>
+<script>/* fit-page */(function(){var q=0;function run(){q=0;var w=document.querySelector('.wrap')||document.body;w.style.zoom='';var s=1,d=document.documentElement;while(d.scrollHeight>innerHeight+1&&s>0.6){s-=0.03;w.style.zoom=s;}}
+function sch(){if(!q)q=requestAnimationFrame(run);}new MutationObserver(sch).observe(document.body,{subtree:true,childList:true,characterData:true});addEventListener('resize',sch);sch();})();</script>
+
+
+
+<style>/* fixbar */
+.fixbar{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;margin:0!important;z-index:60!important;display:flex!important;flex-wrap:nowrap!important;justify-content:flex-end!important;align-items:stretch!important;gap:8px!important;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))!important;background:var(--fixbar-bg,#fff)!important;border:0!important;border-top:1px solid rgba(128,128,128,.28)!important;border-radius:0!important;box-shadow:none!important;box-sizing:border-box!important;width:auto!important;max-width:none!important;height:auto!important;transform:none!important;zoom:1!important;order:0!important}
+.fixbar>button{flex:1 1 0!important;max-width:150px!important;min-width:0!important;margin:0!important;white-space:nowrap!important}
+.fixbar>:not(button){display:none!important}
+.fixbar>button:disabled{opacity:.4!important}
+body.has-fixbar{box-sizing:border-box!important;padding-bottom:var(--fixbar-h,64px)!important}
+</style>
+<script>/* fixbar */(function(){
+function bg(){var b=getComputedStyle(document.body).backgroundColor;if(!b||b==='rgba(0, 0, 0, 0)'||b==='transparent')b=getComputedStyle(document.documentElement).backgroundColor;if(!b||b==='rgba(0, 0, 0, 0)')b='#fff';return b;}
+function setup(){var nx=document.getElementById('next')||[].find.call(document.querySelectorAll('button'),function(b){return b.textContent.trim()==='次へ';});if(!nx)return;var row=nx.parentElement;
+ if(row.parentElement!==document.body){var P=['background-color','background-image','color','border-top','border-right','border-bottom','border-left','border-radius','font-family','font-size','font-weight','padding-top','padding-bottom','padding-left','padding-right','line-height','box-shadow','cursor'];
+  [].forEach.call(row.querySelectorAll('button'),function(b){var w=b.disabled;b.disabled=false;var cs=getComputedStyle(b);P.forEach(function(p){b.style.setProperty(p,cs.getPropertyValue(p));});b.disabled=w;});
+  document.body.appendChild(row);}
+ row.classList.add('fixbar');document.body.classList.add('has-fixbar');
+ function upd(){document.documentElement.style.setProperty('--fixbar-bg',bg());document.documentElement.style.setProperty('--fixbar-h',row.offsetHeight+'px');}
+ upd();addEventListener('resize',upd);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',upd);}catch(e){}
+ if(window.ResizeObserver)new ResizeObserver(upd).observe(row);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();})();</script>
+</body></html>

@@ -1,0 +1,319 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>中3 p20 問2 浮力とばねばかり〔運動〕</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* 1画面完結：問題 → 場面の説明 → 実験アニメ＋グラフ → 力の内訳 → 問いと答え */
+:root{
+  --bg:#eef3f6; --card:#ffffff; --ink:#17232d; --sub:#5a6b78; --line:#cdd8e0;
+  --water:#cfe7f6; --waterEdge:#4a9bd0; --glass:#8aa3b4;
+  --block:#55606a; --grav:#d2453b; --buoy:#1d6fc0; --press:#8a4fc4; --scale:#2f8a5a;
+  --btn:#17232d; --btnInk:#ffffff; --soft:#e3ebf0; --hl:#fff1c9;
+  --f:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --water:#163a52; --waterEdge:#4ea7de; --glass:#5f7a8c;
+  --block:#9aa6b0; --grav:#ff6b5f; --buoy:#5fb0ff; --press:#c08cff; --scale:#4fcf8c;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --water:#163a52; --waterEdge:#4ea7de; --glass:#5f7a8c;
+  --block:#9aa6b0; --grav:#ff6b5f; --buoy:#5fb0ff; --press:#c08cff; --scale:#4fcf8c;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c; color-scheme:dark}
+html,body{background:var(--bg)}
+body{color:var(--ink);font-family:var(--f);font-size:14px;line-height:1.5;
+  padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));padding-block:8px}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+h1{font-size:16px;margin:0;font-weight:700;letter-spacing:.02em}
+button{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;padding:5px 10px;font-weight:500}
+button:focus-visible,input:focus-visible{outline:2px solid var(--buoy);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:700}
+.prob{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;line-height:1.55}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cap{background:var(--hl);padding:5px 10px;font-size:13px;font-weight:700;min-height:2.6em;display:flex;align-items:center;line-height:1.4}
+svg{display:block;width:100%;height:auto}
+.forces{display:flex;flex-wrap:wrap;gap:4px 12px;padding:4px 10px 6px;font-size:12.5px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;align-items:center}
+.forces span{display:inline-flex;align-items:center;gap:4px}
+.dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+.eq{color:var(--sub);font-size:12px;width:100%}
+.ctrl{display:flex;align-items:center;gap:6px}
+.ctrl input[type=range]{flex:1;min-width:0;accent-color:var(--buoy)}
+.ctrl label{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:3px;white-space:nowrap}
+.tabs{display:flex;gap:4px}
+.tabs button{flex:1;padding:5px 0;font-size:14px}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+.ans{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;min-height:100px;font-size:13px}
+.q{margin:0 0 4px}
+.reveal{display:flex;flex-direction:column;gap:2px}
+.a{font-weight:700;font-size:15px;color:var(--ink)}
+.a::before{content:"答え ";font-size:11px;color:#fff;background:var(--grav);border-radius:4px;padding:1px 5px;margin-right:4px;vertical-align:2px;font-weight:700}
+.why{color:var(--sub);font-size:12.5px}
+</style>
+
+<div class="wrap">
+  <h1>浮力とばねばかり</h1>
+
+  <div class="prob">直方体をばねばかりにつるすと、空気中では <b>3 N</b> を示した。この直方体を、水の入った水そうにゆっくり沈めながら、ばねばかりの値の変化を調べた。</div>
+
+  <div class="stage">
+    <div class="cap" id="cap" aria-live="polite"></div>
+    <svg id="svg" viewBox="0 0 360 292" role="img" aria-label="ばねばかりにつるした直方体を水中に沈める実験とグラフ"></svg>
+    <div class="forces">
+      <span><i class="dot" style="background:var(--grav)"></i>重力 <b id="fG"></b></span>
+      <span><i class="dot" style="background:var(--buoy)"></i>浮力 <b id="fB"></b></span>
+      <span><i class="dot" style="background:var(--scale)"></i>ばねばかり <b id="fS"></b></span>
+      <span class="eq">ばねばかりの値 ＝ 重力 − 浮力 ＝ <b id="fEq"></b></span>
+    </div>
+  </div>
+
+  <div class="ctrl">
+    <button id="play" class="primary">▶ もう一度</button>
+    <input type="range" id="depth" min="0" max="100" step="0.1" aria-label="沈めた深さ">
+    <label><input type="checkbox" id="pressure">水圧</label>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ans" id="ans"></div>
+</div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const svg = $('svg');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// 空気中 3 N、全体が水中で浮力 1 N、高さ 5 cm
+const P = {W:3, B:1, h:5}; P.dMin = -1.5; P.dMax = P.h + 2;
+let d = P.dMin, tab = 0, marks = [], hl = null, token = 0, anim = null;
+const fmt = v => (Math.round(v*10)/10).toFixed(1);
+const buoy = x => P.B * Math.min(Math.max(x,0), P.h) / P.h;
+
+// ---- 描画 ----
+const CX = 96, WY = 162, PX = 10, TANK = {l:16, r:176, top:138, bot:288};
+const SC = 13; // ばねばかり 1N あたりの目盛り間隔
+function arrow(x1,y1,x2,y2,col,w=2.4){
+  const a = Math.atan2(y2-y1,x2-x1), L = Math.hypot(x2-x1,y2-y1);
+  if(L < 2) return '';
+  const hl = Math.min(7, L*.6);
+  const p1 = [x2-hl*Math.cos(a-0.45), y2-hl*Math.sin(a-0.45)];
+  const p2 = [x2-hl*Math.cos(a+0.45), y2-hl*Math.sin(a+0.45)];
+  const ex = x2-hl*0.7*Math.cos(a), ey = y2-hl*0.7*Math.sin(a);
+  return `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`+
+         `<polygon points="${x2},${y2} ${p1} ${p2}" fill="${col}"/>`;
+}
+function draw(){
+  const showP = $('pressure').checked;
+  const bw = 40, bh = P.h*PX;
+  const bot = WY + d*PX, top = bot - bh, cy = (top+bot)/2;
+  const B = buoy(d), S = P.W - B;
+  const hookY = top - 18, sBot = hookY - 7, sTop = sBot - 50;
+  const yOf = v => sTop+6+v*SC;
+  let g = '';
+  // 水そう
+  g += `<rect x="${TANK.l+2}" y="${WY}" width="${TANK.r-TANK.l-4}" height="${TANK.bot-WY-2}" fill="var(--water)"/>`;
+  g += `<line x1="${TANK.l+2}" y1="${WY}" x2="${TANK.r-2}" y2="${WY}" stroke="var(--waterEdge)" stroke-width="1.5"/>`;
+  g += `<path d="M${TANK.l} ${TANK.top} V${TANK.bot} H${TANK.r} V${TANK.top}" fill="none" stroke="var(--glass)" stroke-width="3" stroke-linejoin="round"/>`;
+  g += `<text x="${TANK.r-6}" y="${WY-5}" font-size="10" text-anchor="end" fill="var(--waterEdge)">水面</text>`;
+  // 支え → リング
+  g += `<line x1="${CX}" y1="0" x2="${CX}" y2="${sTop-10}" stroke="var(--sub)" stroke-width="1.5"/>`;
+  g += `<circle cx="${CX}" cy="${sTop-5}" r="5" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  // ばねばかり本体と目盛り
+  g += `<rect x="${CX-12}" y="${sTop}" width="24" height="50" rx="5" fill="var(--card)" stroke="var(--ink)" stroke-width="1.6"/>`;
+  for(let n=0;n<=6;n++){
+    const v = n/2, y = yOf(v);
+    g += `<line x1="${CX-11}" y1="${y}" x2="${CX-(n%2?7:4)}" y2="${y}" stroke="var(--sub)" stroke-width="1"/>`;
+    if(n===6) g += `<text x="${CX-15}" y="${y+3}" font-size="8.5" text-anchor="end" fill="var(--sub)">${v}</text>`;
+  }
+  // 空気中の値の基準線
+  g += `<line x1="${CX-11}" y1="${yOf(P.W)}" x2="${CX+11}" y2="${yOf(P.W)}" stroke="var(--grav)" stroke-dasharray="2 2" stroke-width="1"/>`;
+  // これまでの針の位置（記録）
+  marks.forEach(m => g += `<line x1="${CX+2}" y1="${yOf(m.s)}" x2="${CX+11}" y2="${yOf(m.s)}" stroke="var(--scale)" stroke-width="1.6" opacity=".45"/>`);
+  const py = yOf(S);
+  let z = `M${CX} ${sTop+2}`; const n = 8, len = py-3-(sTop+2);
+  for(let i=1;i<=n;i++){ z += ` L${CX+(i%2?4:-4)} ${sTop+2+len*i/(n+1)}`; }
+  z += ` L${CX} ${py-3}`;
+  g += `<path d="${z}" fill="none" stroke="var(--sub)" stroke-width="1.2"/>`;
+  g += `<rect x="${CX-10}" y="${py-1.5}" width="21" height="3" rx="1.5" fill="var(--scale)"/>`;
+  // フック・糸
+  g += `<line x1="${CX}" y1="${py}" x2="${CX}" y2="${sBot+3}" stroke="var(--ink)" stroke-width="1.4"/>`;
+  g += `<path d="M${CX} ${sBot} v4 a4 4 0 1 0 -4 4" fill="none" stroke="var(--ink)" stroke-width="1.8"/>`;
+  g += `<line x1="${CX}" y1="${hookY}" x2="${CX}" y2="${top}" stroke="var(--ink)" stroke-width="1.2"/>`;
+  // 値の吹き出し
+  const tx = CX+20, ty = sTop+14;
+  g += `<rect x="${tx}" y="${ty}" width="56" height="24" rx="6" fill="var(--scale)"/>`;
+  g += `<text x="${tx+28}" y="${ty+17}" font-size="${d <= 0 ? 15 : 11}" font-weight="700" text-anchor="middle" fill="var(--card)">${d <= 0 ? '3 N' : '3 Nより小'}</text>`;
+  // 直方体
+  g += `<rect x="${CX-bw/2}" y="${top}" width="${bw}" height="${bh}" fill="var(--block)" stroke="var(--ink)" stroke-width="1.2"/>`;
+  if(bot > WY){
+    const sy = Math.max(top, WY);
+    g += `<rect x="${CX-bw/2}" y="${sy}" width="${bw}" height="${bot-sy}" fill="var(--waterEdge)" opacity=".28"/>`;
+  }
+  if(showP && bot > WY){
+    const k = 3.6, base = 3, dBot = (bot-WY)/PX;
+    [-12,0,12].forEach(o => g += arrow(CX+o, bot+base+dBot*k, CX+o, bot+1, 'var(--press)', 2));
+    if(top > WY){
+      const dTop = (top-WY)/PX;
+      [-12,0,12].forEach(o => g += arrow(CX+o, top-base-dTop*k, CX+o, top-1, 'var(--press)', 2));
+    }
+    const sy = Math.max(top, WY), rows = Math.max(1, Math.round((bot-sy)/18));
+    for(let i=0;i<rows;i++){
+      const y = sy + (bot-sy)*(i+0.5)/rows, L = base+(y-WY)/PX*k;
+      g += arrow(CX-bw/2-L-1, y, CX-bw/2-1, y, 'var(--press)', 1.6);
+      g += arrow(CX+bw/2+L+1, y, CX+bw/2+1, y, 'var(--press)', 1.6);
+    }
+    g += `<text x="${TANK.l+6}" y="${TANK.bot-8}" font-size="10" fill="var(--press)">深いところほど水圧が大きい</text>`;
+  } else {
+    const A = 15;
+    g += arrow(CX+8, cy, CX+8, cy+P.W*A, 'var(--grav)');
+    if(B > 0.02) g += arrow(CX-8, cy, CX-8, cy-B*A, 'var(--buoy)');
+    g += `<circle cx="${CX}" cy="${cy}" r="2" fill="var(--card)"/>`;
+  }
+  const st = d <= 0 ? '空気中' : d < P.h - 1e-6 ? '一部が水中' : '全体が水中';
+  const stc = d <= 0 ? 'var(--sub)' : d < P.h - 1e-6 ? 'var(--buoy)' : 'var(--press)';
+  g += `<text x="${TANK.l+4}" y="${TANK.top-6}" font-size="11" font-weight="700" fill="${stc}">${st}</text>`;
+
+  // ---- グラフ ----
+  const G = {l:222, r:350, t:34, b:254};
+  const xMax = Math.ceil(P.dMax), yMax = P.W;
+  const gx = v => G.l + (G.r-G.l)*v/xMax, gy = v => G.b - (G.b-G.t)*v/yMax;
+  g += `<rect x="${G.l}" y="${G.t}" width="${G.r-G.l}" height="${G.b-G.t}" fill="var(--soft)" rx="2"/>`;
+  if(hl) g += `<rect x="${gx(Math.max(0,hl[0]))}" y="${G.t}" width="${gx(hl[1])-gx(Math.max(0,hl[0]))}" height="${G.b-G.t}" fill="var(--hl)"/>`;
+  for(let v=0.5; v<=yMax; v+=0.5) g += `<line x1="${G.l}" x2="${G.r}" y1="${gy(v)}" y2="${gy(v)}" stroke="var(--line)" stroke-width="${v%1?0.6:1}"/>`;
+  g += `<text x="${G.l-4}" y="${gy(P.W)+3.5}" font-size="10" text-anchor="end" fill="var(--sub)">3</text>`;
+  g += `<line x1="${G.l}" y1="${G.b}" x2="${G.r}" y2="${G.b}" stroke="var(--ink)" stroke-width="1.2"/>`;
+  g += `<line x1="${G.l}" y1="${G.t}" x2="${G.l}" y2="${G.b}" stroke="var(--ink)" stroke-width="1.2"/>`;
+  g += `<text x="${G.l-18}" y="${G.t-10}" font-size="10" fill="var(--sub)">ばねばかりの値[N]</text>`;
+  g += `<text x="${G.r}" y="${G.b+27}" font-size="10" text-anchor="end" fill="var(--sub)">水中に入った深さ →</text>`;
+  g += `<line x1="${gx(P.h)}" y1="${G.t}" x2="${gx(P.h)}" y2="${G.b}" stroke="var(--press)" stroke-dasharray="3 3" stroke-width="1.2"/>`;
+  g += `<text x="${gx(P.h)-3}" y="${G.b-6}" font-size="9.5" text-anchor="end" fill="var(--press)">全体が水中</text>`;
+  if(d > 0){
+    const pts = [[0,P.W]]; if(d > P.h) pts.push([P.h, P.W-P.B]); pts.push([d, S]);
+    g += `<polyline points="${pts.map(p=>gx(p[0])+','+gy(p[1])).join(' ')}" fill="none" stroke="var(--scale)" stroke-width="2.6" stroke-linejoin="round"/>`;
+  }
+  marks.forEach(m => { if(m.d >= 0) g += `<circle cx="${gx(m.d)}" cy="${gy(m.s)}" r="3" fill="var(--card)" stroke="var(--scale)" stroke-width="1.6"/>`; });
+  g += `<circle cx="${gx(Math.max(d,0))}" cy="${gy(S)}" r="4.5" fill="var(--scale)" stroke="var(--card)" stroke-width="1.5"/>`;
+  svg.innerHTML = g;
+
+  $('fG').textContent = '3 N';
+  $('fB').textContent = B > 0.001 ? '上向きにはたらく' : 'なし';
+  $('fS').textContent = B > 0.001 ? '3 N より小さい' : '3 N';
+  $('fEq').textContent = B > 0.001 ? '3 N − 浮力' : '3 N − 0';
+  $('depth').value = (d-P.dMin)/(P.dMax-P.dMin)*100;
+}
+
+// ---- 場面ごとのアニメーション ----
+const cap = t => { $('cap').innerHTML = t; };
+const mark = () => { marks.push({d, s: P.W - buoy(d)}); draw(); };
+const wait = (ms, tk) => new Promise((res, rej) => setTimeout(() => tk === token ? res() : rej(0), reduce ? 0 : ms));
+function move(to, tk, speed = 1.2){
+  return new Promise((res, rej) => {
+    if(reduce){ d = to; draw(); return res(); }
+    let last = performance.now();
+    const step = now => {
+      if(tk !== token) return rej(0);
+      const dt = (now-last)/1000; last = now;
+      d = to > d ? Math.min(to, d+speed*dt) : Math.max(to, d-speed*dt);
+      draw();
+      if(d !== to) anim = requestAnimationFrame(step); else res();
+    };
+    anim = requestAnimationFrame(step);
+  });
+}
+
+const SCENES = [
+  { t:'(1)', q:'直方体を水中に入れると、ばねばかりの値は空気中のときと比べてどうなるか。',
+    a:'小さくなる。', w:'水に入ったとたん、ばねばかりの針が赤い点線（空気中の 3 N）より上に上がる。',
+    async run(tk){
+      $('pressure').checked = false; hl = null;
+      d = P.dMin; marks = []; draw();
+      cap('空気中では、ばねばかりは 3 N を示す');
+      await wait(900, tk); mark();
+      await move(0, tk); await wait(300, tk);
+      cap('水の中に入れていくと……');
+      await move(3, tk, 1);
+      mark();
+      cap('空気中 3 N → 水中では、値が<span style="color:var(--grav)">小さくなった</span>');
+    }},
+  { t:'(2)', q:'(1)のようになるのはなぜか。その理由を簡単に書け。',
+    a:'水中の物体には、上向きの力（浮力）がはたらくから。',
+    w:'水圧は深いほど大きい。下の面を押し上げる力が、上の面を押し下げる力より大きく、その差が浮力になる。',
+    async run(tk){
+      hl = null; marks = [];
+      $('pressure').checked = false; d = 0; draw();
+      cap('水中の物体は、まわりの水からあらゆる向きに押される（水圧）');
+      await wait(700, tk);
+      $('pressure').checked = true; draw();
+      await move(P.h + 1, tk, 1);
+      cap('下の面を押す力（長い矢印）＞ 上の面を押す力（短い矢印）');
+      await wait(2200, tk);
+      $('pressure').checked = false; draw();
+      cap('その差が<span style="color:var(--buoy)">上向きの力＝浮力</span>。だから値が小さくなる');
+    }},
+  { t:'(3)', q:'直方体の一部が水中にあるとき（沈めている途中）、深く沈めるほどばねばかりの値はどうなるか。',
+    a:'小さくなっていく。', w:'水中に入った部分の体積が大きくなるほど浮力が大きくなり、針はどんどん上がっていく。',
+    async run(tk){
+      $('pressure').checked = false; hl = [0, P.h];
+      d = 0; marks = []; draw();
+      cap('底面が水面についたところ：3 N');
+      await wait(900, tk); mark();
+      for(let x = 1; x <= P.h; x++){
+        await move(x, tk, 1.4);
+        mark();
+        cap(`さらに沈めると……<span style="color:var(--buoy)">浮力が大きくなり</span>、針が上がる`);
+        await wait(650, tk);
+      }
+      cap('沈めるほど浮力が大きくなり、値は<span style="color:var(--grav)">小さくなっていく</span>');
+    }},
+  { t:'(4)', q:'直方体の全体が水中に入ったあと、さらに深く沈めると、ばねばかりの値はどうなるか。',
+    a:'変わらない。', w:'水中にある体積が同じなので浮力も同じ。深さには関係しない。針は同じ位置のまま動かない。',
+    async run(tk){
+      $('pressure').checked = false; hl = [P.h, P.dMax];
+      d = P.h; marks = []; draw();
+      cap('全体が水中に入ったところ');
+      await wait(900, tk); mark();
+      for(let x = P.h + 0.5; x <= P.dMax + 1e-9; x += 0.5){
+        await move(x, tk, 0.9);
+        mark();
+        cap('さらに深く：針は<span style="color:var(--scale)">同じ位置のまま</span>');
+        await wait(450, tk);
+      }
+      cap('どれだけ深く沈めても、値は<span style="color:var(--scale)">変わらない</span>（浮力も変わらない）');
+    }},
+];
+
+function play(){
+  token++; cancelAnimationFrame(anim);
+  SCENES[tab].run(token).catch(()=>{});
+}
+function renderTabs(){
+  $('tabs').innerHTML = SCENES.map((x,i)=>`<button role="tab" aria-selected="${i===tab}" data-i="${i}">${x.t}</button>`).join('');
+  const x = SCENES[tab];
+  $('ans').innerHTML = `<p class="q">${x.t} ${x.q}</p><div id="rv"><button id="show">答えを見る</button></div>`;
+  $('show').onclick = () => {
+    $('rv').outerHTML = `<div class="reveal"><span class="a">${x.a}</span><span class="why">${x.w}</span></div>`;
+  };
+}
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  tab = +b.dataset.i; renderTabs(); play();
+});
+$('play').onclick = play;
+$('depth').addEventListener('input', e => {
+  token++; cancelAnimationFrame(anim);
+  d = P.dMin + (P.dMax-P.dMin)*e.target.value/100;
+  cap('スライダーで自由に動かせます'); draw();
+});
+$('pressure').addEventListener('change', draw);
+
+renderTabs();
+draw();
+cap('(1)〜(4)を選ぶと、その問題の場面が動きます');
+setTimeout(play, 400);
+})();
+</script>
+
+
+</body></html>

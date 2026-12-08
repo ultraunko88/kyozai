@@ -1,0 +1,441 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>中2 p24問2 −2x＋3y＝−6 のグラフ〔一次関数〕</title>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+/* Layout: 方眼ノート風。左に座標平面、右に式と説明。スマホでは縦に積む */
+:root{
+  --bg:#f6f8fb; --paper:#ffffff; --ink:#1d2a44; --muted:#5d6b84;
+  --grid:#cfdcec; --axis:#1d2a44; --line-a:#d4501c; --line-b:#0f7f7a;
+  --hl:#fff1b8; --border:#d8e1ec;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
+  --f-hand:"Klee One","Zen Kaku Gothic New",serif;
+  --f-var:"Times New Roman",Times,serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111723; --paper:#18202f; --ink:#e6ecf5; --muted:#9aa8bf;
+  --grid:#2c3a52; --axis:#e6ecf5; --line-a:#ff8a50; --line-b:#3fd0c6;
+  --hl:#4a4120; --border:#2c3a52; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111723; --paper:#18202f; --ink:#e6ecf5; --muted:#9aa8bf;
+  --grid:#2c3a52; --axis:#e6ecf5; --line-a:#ff8a50; --line-b:#3fd0c6;
+  --hl:#4a4120; --border:#2c3a52; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.7}
+.wrap{max-width:1040px;margin:0 auto;padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:14px}
+.num{display:inline-grid;place-items:center;width:34px;height:34px;border:2px solid var(--muted);border-radius:4px;font-weight:700;font-size:20px;color:var(--muted)}
+h1{font-size:clamp(19px,4.4vw,24px);margin:0;text-wrap:balance}
+.v{font-family:var(--f-var);font-style:italic;font-size:1.1em}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.05;margin:0 .1em;font-size:.82em}
+.frac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 .15em}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:760px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--paper);border:1px solid var(--border);border-radius:10px;padding:14px}
+svg{display:block;width:100%;max-width:460px;height:auto;margin:0 auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;font-size:13px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:1px 10px;border-radius:99px;color:var(--paper)}
+.tag.a{background:var(--line-a)} .tag.b{background:var(--line-b)} .tag.n{background:var(--muted)}
+.steptitle{font-size:18px;font-weight:700;margin:6px 0 4px}
+.eq{font-family:var(--f-hand);font-size:clamp(20px,5vw,26px);line-height:1.8;padding:6px 0;overflow-x:auto}
+.eq .row{display:block;white-space:nowrap}
+.eq .old{color:var(--muted);font-size:.8em}
+.eq mark{background:var(--hl);color:inherit;border-radius:4px;padding:0 .15em}
+.expl{margin:4px 0 0}
+.expl b.a{color:var(--line-a)} .expl b.b{color:var(--line-b)}
+.fade-in{animation:fin .5s ease both}
+@keyframes fin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-weight:700;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer}
+button.primary{background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible{outline:3px solid var(--line-b);outline-offset:2px}
+.prog{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px;margin-left:auto}
+.dots{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.dots button{width:14px;height:14px;padding:0;border-radius:50%;border:1.5px solid var(--muted);background:transparent}
+.dots button.on{background:var(--muted)}
+.dots button.cur{background:var(--ink);border-color:var(--ink)}
+.sheet h2{font-size:15px;margin:0 0 6px;color:var(--muted)}
+.sheet p{margin:4px 0;line-height:2.1}
+.box{display:inline-block;min-width:3.2em;min-height:1.6em;border:1.5px solid var(--muted);border-radius:3px;text-align:center;padding:0 .35em;vertical-align:middle;line-height:1.5;font-family:var(--f-hand);font-size:1.05em}
+.box.filled{border-color:var(--line-a);color:var(--line-a)}
+.box.filled.b{border-color:var(--line-b);color:var(--line-b)}
+.box.pop{animation:pop .5s ease}
+@keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+/* 式変形アニメ */
+#stage{position:relative}
+.eq .row.later{opacity:0;transition:opacity .5s}
+.eq .row.later.on{opacity:1}
+.eq .t{display:inline-block;border-radius:5px;padding:0 .12em}
+.eq .src.blink{background:var(--hl);animation:blink .55s ease-in-out 2}
+@keyframes blink{50%{transform:scale(1.18)}}
+.eq .src.gone{opacity:.3;text-decoration:line-through}
+.eq .dst{visibility:hidden;color:var(--line-a)}
+.eq .dst.arrived{visibility:visible;background:var(--hl)}
+.flyer{position:absolute;z-index:3;white-space:nowrap;color:var(--ink);background:var(--hl);border-radius:5px;padding:0 .12em;pointer-events:none;transition:color .3s}
+.flyer.flip{color:var(--line-a);animation:flip .5s ease}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+.eq .note{font-family:var(--f-body);font-size:.55em;font-weight:700;color:var(--line-a);margin-left:.4em;vertical-align:middle}
+.eq .n1{opacity:0;transition:opacity .4s}.eq .n1.on{opacity:1}
+.eq .row.big{line-height:1.2;padding:.15em 0}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .15em;line-height:1.15}
+.fr .nu{padding:0 .2em}
+.fr .de{border-top:2px solid currentColor;padding:0 .2em;align-self:stretch;text-align:center}
+.fr .de[style]{transform-origin:top;animation:denin .5s ease both;animation-delay:var(--delay)}
+@keyframes denin{0%{opacity:0;transform:scaleY(0)}70%{opacity:1;transform:scaleY(1.2)}100%{opacity:1;transform:none}}
+.cx{position:relative;display:inline-block}
+.cx::after{content:"";position:absolute;left:-3px;right:-3px;top:50%;border-top:2.5px solid var(--line-a);transform:rotate(-60deg) scaleX(0);animation:strike .35s ease forwards;animation-delay:var(--delay)}
+@keyframes strike{to{transform:rotate(-60deg) scaleX(1)}}
+.cx.r::before{content:attr(data-r);position:absolute;right:-.55em;font-size:.6em;color:var(--line-a);opacity:0;animation:fin .35s ease forwards;animation-delay:calc(var(--delay) + .4s)}
+.nu .cx.r::before{top:-.45em}.de .cx.r::before{bottom:-.5em}
+/* SVG アニメ */
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw var(--d,.9s) ease forwards;animation-delay:var(--delay,0s)}
+@keyframes draw{to{stroke-dashoffset:0}}
+.popin{transform-box:fill-box;transform-origin:center;animation:popin .45s ease both;animation-delay:var(--delay,0s)}
+@keyframes popin{0%{opacity:0;transform:scale(0)}70%{transform:scale(1.3)}100%{opacity:1;transform:scale(1)}}
+.show{opacity:0;animation:fin .4s ease forwards;animation-delay:var(--delay,0s)}
+.faded{opacity:.28;transition:opacity .5s}
+/* スマホ: 1画面に収める（問題→グラフ→解説→ボタン） */
+.sheetbtn{display:none}
+@media (max-width:760px){
+  html,body{height:100%;overflow:hidden}
+  .wrap{height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding-block:6px}
+  header{margin-bottom:6px;flex-wrap:nowrap;gap:8px}
+  .num{width:26px;height:26px;font-size:15px;flex:none}
+  h1{font-size:clamp(14px,4.4vw,17px);white-space:nowrap;min-width:0}
+  .main{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
+  .main>.card:first-child{flex:1 1 0;min-height:150px;display:flex;flex-direction:column;padding:4px}
+  #plane{flex:1;min-height:0;height:100%;width:100%;max-width:none}
+  .legend{font-size:11px;margin-top:2px}
+  .side{flex:none;gap:6px}
+  .side>.card:first-child{padding:8px 10px}
+  #stage{height:clamp(150px,30vh,215px);overflow-y:auto}
+  .tag{font-size:12px}
+  .steptitle{font-size:15px;margin:2px 0 0;line-height:1.4}
+  .eq{font-size:18px;line-height:1.5;padding:2px 0}
+  .expl{font-size:14px;line-height:1.6;margin:0}
+  .controls{margin-top:6px!important;gap:6px;flex-wrap:nowrap}
+  .controls button{padding:7px 9px;font-size:14px;white-space:nowrap}
+  .controls .long{display:none}
+  .prog{display:none}
+  .controls button{flex:1 1 auto;min-width:0;padding:7px 4px}
+  .dots{display:none}
+  .sheetbtn{display:inline-block}
+  .sheet{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
+    bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:15px}
+  .sheet:not(.open){display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important}}
+
+.eq .row.pend{display:none}
+.askq{display:block;width:max-content;max-width:100%;border:2px dashed #e0559a;color:#c2307a;background:color-mix(in srgb,#e0559a 8%,transparent);border-radius:10px;padding:2px 10px;margin:6px 0;font-weight:700;font-size:15px}
+
+/* land-fit */@media (orientation:landscape) and (min-width:700px) and (max-height:900px){.main svg,.fig svg,#graph svg,.graph svg{max-height:calc(100vh - 140px);width:auto;max-width:100%;margin-left:auto;margin-right:auto;display:block}}
+
+.askq{display:block;width:max-content;max-width:100%;border:2px dashed #e0559a;color:#c2307a;background:color-mix(in srgb,#e0559a 8%,transparent);border-radius:10px;padding:2px 10px;margin:8px 0 0;font-weight:700;font-size:15px}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>二元一次方程式 <span class="v">−2x</span>＋3<span class="v">y</span>＝−6 のグラフ</h1>
+  </header>
+
+  <div class="main">
+    <div class="card">
+      <svg id="plane" viewBox="0 0 360 360" role="img" aria-label="座標平面"></svg>
+      <div class="legend">
+        <span><i style="background:var(--line-a)"></i>(ア) 傾きと切片でかく</span>
+        <span><i style="background:var(--line-b)"></i>(イ) 2点でかく</span>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card" aria-live="polite">
+        <div id="stage"></div>
+        <div class="controls" style="margin-top:12px">
+          <button id="reset" type="button">最初</button>
+          <button id="auto" type="button">自動</button>
+          <button id="prev" type="button">戻る</button>
+          <button id="next" type="button" class="primary">次へ</button>
+          <button id="sheetbtn" type="button" class="sheetbtn" style="display:none!important" aria-expanded="false">答え</button>
+          <span class="prog" id="prog"></span>
+        </div>
+        <div class="dots" id="dots"></div>
+      </div>
+
+      <div class="card sheet" id="sheet">
+        <h2>答えらん（進めるとうまっていきます）</h2>
+        <p>(ア) <span class="v">y</span>＝<span class="box" data-k="yeq"></span><br>
+           傾き <span class="box" data-k="slope"></span>、切片 <span class="box" data-k="icpt"></span></p>
+        <p>(イ) <span class="v">x</span>＝0 のとき <span class="v">y</span>＝<span class="box b" data-k="y0"></span>、
+           <span class="v">y</span>＝0 のとき <span class="v">x</span>＝<span class="box b" data-k="x0"></span><br>
+           2点 (0, <span class="box b" data-k="p1"></span>)、(<span class="box b" data-k="p2"></span>, 0)</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+const F = (n,d)=>`<span class="frac"><span>${n}</span><span>${d}</span></span>`;
+const V = s=>`<span class="v">${s}</span>`;
+const x=V('x'), y=V('y');
+const TWO3 = F(2,3);
+const ANS = {
+  yeq: TWO3+'<span class="v">x</span>−2', slope: TWO3, icpt:'−2',
+  y0:'−2', x0:'3', p1:'−2', p2:'3'
+};
+
+/* ---- 座標平面 ---- */
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('plane');
+const U=26, O=180; // 1目盛り=26px, 原点(180,180), 範囲 -6〜6
+const X=v=>O+v*U, Y=v=>O-v*U;
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||svg).appendChild(e);return e;}
+function base(){
+  const g=el('g',{});
+  for(let i=-6;i<=6;i++){
+    el('line',{x1:X(i),y1:Y(-6),x2:X(i),y2:Y(6),stroke:'var(--grid)','stroke-width':1},g);
+    el('line',{x1:X(-6),y1:Y(i),x2:X(6),y2:Y(i),stroke:'var(--grid)','stroke-width':1},g);
+  }
+  el('line',{x1:X(-6),y1:O,x2:X(6)+10,y2:O,stroke:'var(--axis)','stroke-width':1.6},g);
+  el('line',{x1:O,y1:Y(6)-10,x2:O,y2:Y(-6),stroke:'var(--axis)','stroke-width':1.6},g);
+  el('path',{d:`M${X(6)+12} ${O} l-8 -4 v8z`,fill:'var(--axis)'},g);
+  el('path',{d:`M${O} ${Y(6)-12} l-4 8 h8z`,fill:'var(--axis)'},g);
+  const t=(s,xx,yy,a,it)=>{const e=el('text',{x:xx,y:yy,'text-anchor':a||'middle','font-size':13,fill:'var(--ink)','font-family':it?'Times New Roman,serif':'inherit','font-style':it?'italic':'normal'},g);e.textContent=s;};
+  t('x',X(6)+6,O+18,'middle',1); t('y',O+12,Y(6)-4,'start',1);
+  t('O',O-9,O+15);
+  for(const v of [-5,5]){t(v<0?'−5':'5',X(v),O+15); t(v<0?'−5':'5',O-6,Y(v)+4,'end');}
+}
+base();
+const layerA=el('g',{}), layerB=el('g',{}), layerT=el('g',{});
+
+function point(L,px,py,color,label,delay,anim,lx,ly){
+  const g=el('g',{},L);
+  const c=el('circle',{cx:X(px),cy:Y(py),r:5.5,fill:color,stroke:'var(--paper)','stroke-width':2},g);
+  if(label){const t=el('text',{x:X(px)+(lx??8),y:Y(py)+(ly??-8),'font-size':13,'font-weight':700,fill:color,'text-anchor':(lx??8)<0?'end':'start',stroke:'var(--paper)','stroke-width':3,'paint-order':'stroke'},g);t.textContent=label;
+    if(anim){t.classList.add('show');t.style.setProperty('--delay',(delay+.25)+'s');}}
+  if(anim){c.classList.add('popin');c.style.setProperty('--delay',delay+'s');}
+}
+function seg(L,x1,y1,x2,y2,color,w,delay,anim,dur,dash){
+  const p=el('path',{d:`M${X(x1)} ${Y(y1)} L${X(x2)} ${Y(y2)}`,stroke:color,'stroke-width':w,fill:'none','stroke-linecap':'round',pathLength:1},L);
+  if(anim){p.classList.add('draw');p.style.setProperty('--delay',delay+'s');if(dur)p.style.setProperty('--d',dur+'s');}
+  return p;
+}
+function arrowSeg(L,x1,y1,x2,y2,color,delay,anim,text,tx,ty){
+  seg(L,x1,y1,x2,y2,color,2.4,delay,anim,.6);
+  const ang=Math.atan2(Y(y2)-Y(y1),X(x2)-X(x1))*180/Math.PI;
+  const h=el('path',{d:'M0 0 l-9 -5 v10z',fill:color,transform:`translate(${X(x2)} ${Y(y2)}) rotate(${ang})`},L);
+  if(anim){h.classList.add('show');h.style.setProperty('--delay',(delay+.5)+'s');}
+  if(text){const t=el('text',{x:tx,y:ty,'font-size':13,'font-weight':700,fill:color,'text-anchor':'middle',stroke:'var(--paper)','stroke-width':3,'paint-order':'stroke'},L);t.textContent=text;
+    if(anim){t.classList.add('show');t.style.setProperty('--delay',(delay+.3)+'s');}}
+}
+const CA='var(--line-a)', CB='var(--line-b)';
+
+/* ---- ステップ ---- */
+const steps=[
+ {tag:['n','問題'],title:'2通りの方法でグラフをかこう',
+  eq:`<span class="row">−2${x}＋3${y}＝−6</span>`,
+  expl:`この方程式の解（${x}, ${y}）を座標とする点を全部集めると、1本の<b>直線</b>になります。<br>
+  <b class="a">(ア)</b> ${y}について解いて「傾き」と「切片」を使う方法<br>
+  <b class="b">(イ)</b> ${x}＝0、${y}＝0 を代入して2点を見つける方法<br>の2通りでかいてみます。`},
+ {tag:['a','(ア) その1'],title:'yについて解く：−2x を移項',dur:7500,
+  eq:`<span class="row"><span class="t src" id="mv">−2${x}</span>＋3${y}＝−6</span>
+      <span class="row later" data-at="700">3${y}＝−6<span class="t dst" id="dst">＋2${x}</span><span class="note n1">← 符号が変わる！</span></span>
+      <span class="row later" data-at="3400">3${y}＝<mark>2${x}−6</mark><span class="note">← ${x}の項を前に</span></span>`,
+  expl:`−2${x} を右辺へ<b>移項</b>します。移項すると符号が変わるので、<b class="a">＋2${x}</b> になります。`,
+  run:(root,later)=>{
+    const src=root.querySelector('#mv'), dst=root.querySelector('#dst'), n1=root.querySelector('.n1');
+    src.classList.add('blink');
+    later(()=>{
+      src.classList.remove('blink');
+      const sr=stage.getBoundingClientRect(), a=src.getBoundingClientRect(), b=dst.getBoundingClientRect();
+      const f=document.createElement('span'); f.className='flyer'; f.innerHTML=src.innerHTML;
+      const cs=getComputedStyle(src); f.style.font=cs.font;
+      f.style.left=(a.left-sr.left+stage.scrollLeft)+'px'; f.style.top=(a.top-sr.top+stage.scrollTop)+'px';
+      stage.appendChild(f); src.classList.add('gone');
+      const dx=b.left-a.left, dy=b.top-a.top;
+      f.animate([{transform:'translate(0,0)'},{transform:`translate(${dx/2}px,${dy/2-34}px) scale(1.25)`,offset:.5},{transform:`translate(${dx}px,${dy}px)`}],{duration:1800,easing:'ease-in-out',fill:'forwards'});
+      later(()=>{f.innerHTML=`＋2${x}`;f.classList.add('flip');},800);
+      later(()=>{f.remove();dst.classList.add('arrived');n1.classList.add('on');},1850);
+    },1100);
+  }},
+ {tag:['a','(ア) その2'],title:'両辺を3でわる',dur:6000,
+  eq:`<span class="row old">3${y}＝2${x}−6</span>
+      <span class="row big"><span class="fr"><span class="nu">3${y}</span><span class="de" style="--delay:.9s">3</span></span>＝<span class="fr"><span class="nu">2${x}</span><span class="de" style="--delay:1.5s">3</span></span>−<span class="fr"><span class="nu">6</span><span class="de" style="--delay:2.1s">3</span></span></span>`,
+  expl:`両辺を3でわるときは、<b>すべての項</b>を3でわります。<br>3${y}、2${x}、6 のどの項にも、<b class="a">分母に3</b> がつきます。`},
+ {tag:['a','(ア) その3'],title:'約分して y＝ax＋b の形にする',dur:8000,
+  eq:`<span class="row big"><span class="fr"><span class="nu"><span class="cx" style="--delay:.5s">3</span>${y}</span><span class="de"><span class="cx" style="--delay:.9s">3</span></span></span>＝<span class="fr"><span class="nu">2${x}</span><span class="de">3</span></span>−<span class="fr"><span class="nu"><span class="cx r" data-r="2" style="--delay:2.2s">6</span></span><span class="de"><span class="cx r" data-r="1" style="--delay:2.6s">3</span></span></span></span>
+      <span class="row later" data-at="4000">${y}＝<mark>${TWO3}${x}−2</mark></span>`,
+  expl:`約分すると ${F('3'+y,3)}→${y}、${F(6,3)}→2。${F('2'+x,3)} は ${TWO3}${x} とかきます。<br><b class="a">${y}＝a${x}＋b の形</b>なので、${y}は${x}の<b>一次関数</b>です。`,
+  fill:['yeq']},
+ {tag:['a','(ア) その4'],title:'傾きと切片を読みとる',
+  eq:`<span class="row">${y}＝<mark>${TWO3}</mark>${x}<mark>−2</mark></span><span class="row old">${y}＝ a ${x} ＋ b</span>`,
+  expl:`一次関数 ${y}＝a${x}＋b では、aが<b>傾き</b>、bが<b>切片</b>です。<br>だから <b class="a">傾き ${TWO3}</b>、<b class="a">切片 −2</b> の直線です。`,
+  fill:['slope','icpt']},
+ {tag:['a','(ア) その5'],title:'切片 −2 から点をとる',
+  eq:`<span class="row">切片 −2 → 点 (0, −2)</span>`,
+  expl:`切片は、グラフが<b>${y}軸と交わる点</b>の${y}座標です。${y}軸上の −2 の位置に点をうちます。`,
+  draw:(L,a)=>{seg(L,0,-6,0,6,CA,5,0,a,.6).setAttribute('opacity',.25);point(L,0,-2,CA,'(0, −2)',.4,a,8,-9);}},
+ {tag:['a','(ア) その6'],title:'傾き 2/3 で次の点へ',
+  eq:`<span class="row">傾き ${TWO3} → 右へ<mark>3</mark>、上へ<mark>2</mark></span>`,
+  expl:`傾き ${TWO3} は「${x}が<b>3</b>増えると、${y}が<b>2</b>増える」という意味です。<br>(0, −2) から<b class="a">右へ3</b>、<b class="a">上へ2</b> 進むと (3, 0) に着きます。`,
+  draw:(L,a)=>{arrowSeg(L,0,-2,3,-2,CA,0,a,'右へ3',X(1.5),Y(-2)+18);arrowSeg(L,3,-2,3,0,CA,.8,a,'上へ2',X(3)+24,Y(-1)+4);point(L,3,0,CA,'(3, 0)',1.5,a,6,-10);}},
+ {tag:['a','(ア) その7'],title:'反対向きにも進める',
+  eq:`<span class="row">左へ3、下へ2 → (−3, −4)</span>`,
+  expl:`逆に、${x}が3減ると${y}は2減ります。(0, −2) から<b class="a">左へ3</b>、<b class="a">下へ2</b> で (−3, −4) です。点が3つあると、まっすぐ並んでいるか確かめられます。`,
+  draw:(L,a)=>{arrowSeg(L,0,-2,-3,-2,CA,0,a,'左へ3',X(-1.5),Y(-2)+18);arrowSeg(L,-3,-2,-3,-4,CA,.8,a,'下へ2',X(-3)-24,Y(-3)+4);point(L,-3,-4,CA,'(−3, −4)',1.5,a,8,14);}},
+ {tag:['a','(ア) 完成'],title:'点を通る直線をひく',
+  eq:`<span class="row">${y}＝${TWO3}${x}−2 のグラフ</span>`,
+  expl:`3つの点を通る直線を、方眼のはしからはしまでひきます。これで <b class="a">(ア)の方法</b> のグラフが完成です。`,
+  draw:(L,a)=>{seg(L,-6,-6,6,2,CA,6,0,a,1.4);}},
+ {tag:['b','(イ) その1'],title:'x＝0 を代入する',
+  eq:`<span class="row">−2×<mark>0</mark>＋3${y}＝−6</span><span class="row">3${y}＝−6</span><span class="row">${y}＝<mark>−2</mark></span>`,
+  expl:`次は(イ)の方法です。${x}＝0 を代入すると ${y}＝−2。<br>点 <b class="b">(0, −2)</b> を通ります（${y}軸との交点）。`,
+  fill:['y0','p1'],
+  draw:(L,a)=>{point(L,0,-2,CB,'(0, −2)',.2,a,8,-9);}},
+ {tag:['b','(イ) その2'],title:'y＝0 を代入する',
+  eq:`<span class="row">−2${x}＋3×<mark>0</mark>＝−6</span><span class="row">−2${x}＝−6</span><span class="row">${x}＝<mark>3</mark></span>`,
+  expl:`${y}＝0 を代入すると、−2${x}＝−6 の両辺を −2 でわって ${x}＝3。<br>点 <b class="b">(3, 0)</b> を通ります（${x}軸との交点）。`,
+  fill:['x0','p2'],
+  draw:(L,a)=>{seg(L,-6,0,6,0,CB,5,0,a,.6).setAttribute('opacity',.25);point(L,3,0,CB,'(3, 0)',.4,a,6,-10);}},
+ {tag:['b','(イ) 完成'],title:'2点を結ぶ直線をひく',
+  eq:`<span class="row">(0, −2) と (3, 0) を通る直線</span>`,
+  expl:`2点を通る直線は1本だけです。2点を結んで、のばしてひきます。`,
+  draw:(L,a)=>{seg(L,-6,-6,6,2,CB,2.5,0,a,1.4);}},
+ {tag:['n','まとめ'],title:'どちらの方法でも同じ直線',
+  eq:`<span class="row">確かめ：(−3, −4) を代入</span><span class="row">−2×(−3)＋3×(−4)</span><span class="row">＝6−12＝<mark>−6</mark> ✓</span>`,
+  expl:`<b class="a">(ア)</b> と <b class="b">(イ)</b> の直線はぴったり重なりました。<br>グラフ上の点 (−3, −4) を元の式に代入すると −6 になり、正しいことが確かめられます。<br>(2)の答えは、(0, −2) と (3, 0) を通るこの直線です。`,
+  draw:(L,a)=>{}},
+];
+
+/* ---- 表示 ---- */
+/* pace-patch */
+(function(){const seen={};for(let i=0;i<steps.length;i++){const s=steps[i];if(seen[s.p])continue;seen[s.p]=1;
+  if(!/問題/.test(s.tag)){const d=s.draw;steps.splice(i,0,{p:s.p,tag:(s.p!=null?'('+s.p+') ':'')+'問題',title:'まず問題を読もう',dur:4000,eq:'',
+    expl:'問題文を読んで、何を求めるのかを確かめよう。考えたら「次へ」をおそう。',range:s.range,draw:d?(L)=>d(L,false):null});i++;}}})();
+let PEND=[],PRUN=null,PFILL=[];
+function askPlace(){document.querySelectorAll('.askq').forEach(a=>a.remove());if(!PEND.length)return;
+  const a=document.createElement('div');a.className='askq';a.textContent='次はどうなる？';PEND[0].parentNode.insertBefore(a,PEND[0]);}
+function revealNext(){const r=PEND.shift();r.classList.remove('pend');void r.offsetWidth;r.classList.add('on');
+  if(PRUN&&r.querySelector('.dst')){const f=PRUN;PRUN=null;f();}
+  if(!PEND.length){if(PRUN){const f=PRUN;PRUN=null;f();}PFILL.forEach(f=>f());PFILL=[];}
+  askPlace();}
+let cur=0, timer=null, gen=0;
+const stage=document.getElementById('stage');
+const dots=document.getElementById('dots');
+steps.forEach((s,i)=>{const d=document.createElement('button');d.type='button';d.setAttribute('aria-label',`ステップ ${i+1}`);d.onclick=()=>{stopAuto();go(i);};dots.appendChild(d);});
+
+function go(n){
+  const forward = n===cur+1;
+  cur=n;
+  [layerA,layerB].forEach(L=>{while(L.firstChild)L.removeChild(L.firstChild);});
+  steps.forEach((s,i)=>{
+    if(i>n||!s.draw)return;
+    const L = s.tag[0]==='b'?layerB:layerA;
+    s.draw(L, i===n);
+  });
+  const t=steps[n].tag[0];
+  layerA.classList.toggle('faded', t==='b' && n<steps.length-2);
+  // 答えらん
+  const filled={};
+  steps.forEach((s,i)=>{if(i<=n&&s.fill)s.fill.forEach(k=>filled[k]=i);});
+  document.querySelectorAll('.box').forEach(b=>{
+    const k=b.dataset.k;
+    if(k in filled){
+      if(!b.classList.contains('filled')||filled[k]===n){b.innerHTML=ANS[k];b.classList.add('filled');
+        if(filled[k]===n){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');}}
+    } else {b.innerHTML='';b.classList.remove('filled','pop');}
+  });
+  const s=steps[n];
+  stage.innerHTML=`<div class="fade-in"><span class="tag ${s.tag[0]}">${s.tag[1]}</span>
+    <div class="steptitle">${s.title}</div><div class="eq">${s.eq}</div><p class="expl">${s.expl}</p></div>`;
+  gen++;const g=gen,later=(fn,ms)=>setTimeout(()=>{if(g===gen)fn();},ms);
+  const root=stage.firstElementChild;
+  PEND=[];PRUN=null;PFILL=[];
+  const lr=[...root.querySelectorAll('.row.later')].sort((a,b)=>a.dataset.at-b.dataset.at);
+  if(timer||!lr.length){lr.forEach(r=>later(()=>r.classList.add('on'),+r.dataset.at));if(s.run)s.run(root,later);}
+  else{PEND=lr;lr.forEach(r=>r.classList.add('pend'));
+    if(s.run){if(lr.some(r=>r.querySelector('.dst')))PRUN=()=>{gen++;const g2=gen,l2=(fn,ms)=>setTimeout(()=>{if(g2===gen)fn();},ms);s.run(root,l2);};else s.run(root,later);}
+    document.querySelectorAll('.box.pop').forEach(bx=>{const h=bx.innerHTML;bx.innerHTML='';bx.classList.remove('filled','pop');PFILL.push(()=>{bx.innerHTML=h;bx.classList.add('filled');void bx.offsetWidth;bx.classList.add('pop');});});
+    askPlace();}
+  document.getElementById('prev').disabled=n===0;
+  document.getElementById('next').disabled=n===steps.length-1&&!PEND.length;
+  document.getElementById('prog').textContent=`${n+1} / ${steps.length}`;
+  [...dots.children].forEach((d,i)=>{d.className=i===n?'cur':(i<n?'on':'');});
+}
+function stopAuto(){if(timer){clearTimeout(timer);timer=null;}document.getElementById('auto').innerHTML='自動';}
+function startAuto(){while(PEND.length)revealNext();
+  if(cur===steps.length-1)go(0);
+  document.getElementById('auto').innerHTML='停止';
+  const tick=()=>{timer=setTimeout(()=>{if(cur<steps.length-1)go(cur+1);if(cur===steps.length-1)stopAuto();else tick();},steps[cur].dur||4500);};
+  tick();
+}
+document.getElementById('next').onclick=()=>{stopAuto();if(PEND.length){revealNext();return;}if(cur<steps.length-1)go(cur+1);};
+document.getElementById('prev').onclick=()=>{stopAuto();if(cur>0)go(cur-1);};
+document.getElementById('reset').onclick=()=>{stopAuto();go(0);};
+document.getElementById('auto').onclick=()=>{timer?stopAuto():startAuto();};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')document.getElementById('next').click();if(e.key==='ArrowLeft')document.getElementById('prev').click();});
+document.getElementById('sheetbtn').onclick=e=>{const o=document.getElementById('sheet').classList.toggle('open');e.currentTarget.setAttribute('aria-expanded',o);};
+go(0);
+})();
+</script>
+<script>/* fit-page */(function(){var q=0;function run(){q=0;var w=document.querySelector('.wrap')||document.body;w.style.zoom='';var s=1,d=document.documentElement;while(d.scrollHeight>innerHeight+1&&s>0.6){s-=0.03;w.style.zoom=s;}}
+function sch(){if(!q)q=requestAnimationFrame(run);}new MutationObserver(sch).observe(document.body,{subtree:true,childList:true,characterData:true});addEventListener('resize',sch);sch();})();</script>
+<script>/* fit-box */(function(){var q=0;function fit(el){var k=[].slice.call(el.children);k.forEach(function(c){c.style.zoom='';});var s=1;while(el.scrollHeight>el.clientHeight+1&&s>0.62){s-=0.04;k.forEach(function(c){c.style.zoom=s;});}}
+function run(){q=0;document.querySelectorAll('.calc,#stage,.textcard').forEach(fit);}function sch(){if(!q)q=requestAnimationFrame(run);}
+new MutationObserver(sch).observe(document.body,{subtree:true,childList:true,characterData:true});addEventListener('resize',sch);sch();})();</script>
+<script>/* pace3 */(function(){
+const SEL='#stage';let groups=[],ask=null,q=0,rel=new WeakSet(),nextWasDis=false;
+const C=()=>document.querySelector(SEL);
+const isAuto=()=>{const a=document.getElementById('auto')||document.getElementById('play');return !!a&&/停止/.test(a.textContent);};
+const dl=a=>{const t=a.effect.getTiming();return (+t.delay||0)/1000;};
+function clearAsk(){if(ask){ask.remove();ask=null;}}
+function compute(){q=0;const c=C();if(!c)return;
+  groups.forEach(G=>G.g.forEach(a=>{try{a.play();}catch(e){}}));groups=[];clearAsk();if(isAuto())return;
+  const an=document.getAnimations().filter(a=>a.effect&&a.effect.target&&!rel.has(a)&&a.playState!=='finished'&&(a.currentTime||0)<dl(a)*1000);
+  const txt=an.filter(a=>c.contains(a.effect.target)&&dl(a)>=0.5);
+  const cps=[...new Set(txt.map(a=>Math.round(dl(a)*10)/10))].sort((x,y)=>x-y);
+  const m=[];cps.forEach(v=>{if(!m.length||v-m[m.length-1]>0.35)m.push(v);});
+  an.forEach(a=>{if(dl(a)<(m[0]||1e9)-0.05)rel.add(a);});
+  if(!m.length)return;
+  m.forEach((v,i)=>{const hi=i+1<m.length?m[i+1]-0.05:1e9;groups.push({c:v,g:an.filter(a=>dl(a)>=v-0.05&&dl(a)<hi)});});
+  groups.forEach(G=>G.g.forEach(a=>{a.pause();a.currentTime=0;}));
+  placeAsk();
+  const nb=document.getElementById('next');nextWasDis=nb.disabled;nb.disabled=false;}
+function placeAsk(){clearAsk();if(!groups.length)return;const c=C();ask=document.createElement('div');ask.className='askq';ask.textContent='次はどうなる？';
+  let tg=null;for(const a of groups[0].g){const t=a.effect.target;if(c.contains(t)){let n=t;while(n.parentNode&&n.parentNode!==c)n=n.parentNode;if(n.parentNode===c&&(!tg||(tg.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_PRECEDING)))tg=n;}}
+  if(tg)c.insertBefore(ask,tg);else c.appendChild(ask);}
+function reveal(){const G=groups.shift();G.g.forEach(a=>{rel.add(a);try{a.currentTime=G.c*1000;a.play();}catch(e){}});
+  if(!groups.length){clearAsk();document.getElementById('next').disabled=nextWasDis;}else placeAsk();}
+function sch(){if(!q)q=requestAnimationFrame(()=>requestAnimationFrame(compute));}
+new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n!==ask&&n.nodeType===1)))sch();}).observe(document.body,{subtree:true,childList:true});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t)return;
+  if(t.id==='next'&&groups.length){e.stopPropagation();e.preventDefault();reveal();return;}
+  if((t.id==='auto'||t.id==='play')&&groups.length){while(groups.length)reveal();}},true);
+sch();})();</script>
+
+
+
+
+<style>/* fixbar */
+.fixbar{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;margin:0!important;z-index:60!important;display:flex!important;flex-wrap:nowrap!important;justify-content:flex-end!important;align-items:stretch!important;gap:8px!important;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))!important;background:var(--fixbar-bg,#fff)!important;border:0!important;border-top:1px solid rgba(128,128,128,.28)!important;border-radius:0!important;box-shadow:none!important;box-sizing:border-box!important;width:auto!important;max-width:none!important;height:auto!important;transform:none!important;zoom:1!important;order:0!important}
+.fixbar>button{flex:1 1 0!important;max-width:150px!important;min-width:0!important;margin:0!important;white-space:nowrap!important}
+.fixbar>:not(button){display:none!important}
+.fixbar>button:disabled{opacity:.4!important}
+body.has-fixbar{box-sizing:border-box!important;padding-bottom:var(--fixbar-h,64px)!important}
+</style>
+<script>/* fixbar */(function(){
+function bg(){var b=getComputedStyle(document.body).backgroundColor;if(!b||b==='rgba(0, 0, 0, 0)'||b==='transparent')b=getComputedStyle(document.documentElement).backgroundColor;if(!b||b==='rgba(0, 0, 0, 0)')b='#fff';return b;}
+function setup(){var nx=document.getElementById('next')||[].find.call(document.querySelectorAll('button'),function(b){return b.textContent.trim()==='次へ';});if(!nx)return;var row=nx.parentElement;
+ if(row.parentElement!==document.body){var P=['background-color','background-image','color','border-top','border-right','border-bottom','border-left','border-radius','font-family','font-size','font-weight','padding-top','padding-bottom','padding-left','padding-right','line-height','box-shadow','cursor'];
+  [].forEach.call(row.querySelectorAll('button'),function(b){var w=b.disabled;b.disabled=false;var cs=getComputedStyle(b);P.forEach(function(p){b.style.setProperty(p,cs.getPropertyValue(p));});b.disabled=w;});
+  document.body.appendChild(row);}
+ row.classList.add('fixbar');document.body.classList.add('has-fixbar');
+ function upd(){document.documentElement.style.setProperty('--fixbar-bg',bg());document.documentElement.style.setProperty('--fixbar-h',row.offsetHeight+'px');}
+ upd();addEventListener('resize',upd);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',upd);}catch(e){}
+ if(window.ResizeObserver)new ResizeObserver(upd).observe(row);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();})();</script>
+</body></html>

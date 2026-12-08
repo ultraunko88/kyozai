@@ -37,6 +37,8 @@ VENDOR_MAP = [
     (r"https://cdnjs\.cloudflare\.com/ajax/libs/jspdf/([\d.]+)/(.+)", "vendor/jspdf/{0}/{1}"),
     (r"https://cdn\.jsdelivr\.net/npm/jspdf@([\d.]+)/dist/(.+)", "vendor/jspdf/{0}/{1}"),
     (r"https://unpkg\.com/jspdf@([\d.]+)/dist/(.+)", "vendor/jspdf/{0}/{1}"),
+    (r"https://cdnjs\.cloudflare\.com/ajax/libs/mathjax/([\d.]+)/(.+)", "vendor/mathjax/{0}/{1}"),
+    (r"https://cdn\.jsdelivr\.net/npm/mathjax@([\d.]+)/(.+)", "vendor/mathjax/{0}/{1}"),
 ]
 # 書きかえない外部 URL（フォントは、なくても端末の字で表示できるので）
 SOFT_EXTERNAL = re.compile(r"https://fonts\.(googleapis|gstatic)\.com(/|$)")
