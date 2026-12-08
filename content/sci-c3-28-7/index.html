@@ -1,0 +1,546 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!-- stepper: 説明文が切り替わる所でアニメを止め「次へ」で進める＋止める／戻る／最初にもどる -->
+<script>
+(() => {
+  const RN = performance.now.bind(performance), rRAF = window.requestAnimationFrame.bind(window);
+  const rST = window.setTimeout.bind(window), rCT = window.clearTimeout.bind(window);
+  let off = 0, warp = 0, pausedAt = null, seq = 1e7, fast = false;
+  const vnow = () => (pausedAt === null ? RN() : pausedAt) - off + warp;
+  performance.now = vnow;
+  // 早送り中（「戻る」で途中まで再現するとき）は、描画の1コマを待たずに次々と進める（1コマ＝50ms）
+  const rCAF = window.cancelAnimationFrame.bind(window), fq = new Map(), mc = new MessageChannel();
+  let fqOn = false;
+  const flush = () => {
+    fqOn = false;
+    const list = [...fq.values()]; fq.clear();
+    if(fast && pausedAt === null){ warp += 50; const t = vnow(); list.forEach(cb => cb(t)); }
+    else list.forEach(cb => rRAF(() => cb(vnow())));
+  };
+  mc.port1.onmessage = flush;
+  window.requestAnimationFrame = cb => {
+    if(fast){ const id = ++seq; fq.set(id, cb); if(!fqOn){ fqOn = true; mc.port2.postMessage(0); } return id; }
+    return rRAF(() => cb(vnow()));
+  };
+  window.cancelAnimationFrame = id => { if(fq.has(id)) fq.delete(id); else rCAF(id); };
+  const timers = new Map();
+  window.setTimeout = (fn, ms, ...a) => {
+    const id = ++seq, t = {h:null, due: vnow() + (+ms || 0)};
+    t.arm = () => {
+      if(pausedAt !== null){ t.h = null; return; }
+      t.h = rST(() => {
+        t.h = null;
+        if(pausedAt !== null) return t.arm();
+        if(vnow() < t.due - 1){
+          if(!fast) return t.arm();
+          let min = Infinity; timers.forEach(o => { if(o.due < min) min = o.due; });
+          if(t.due > min + 0.5) return t.arm();
+          warp += t.due - vnow();
+        }
+        timers.delete(id);
+        typeof fn === 'function' ? fn(...a) : (0, eval)(fn);
+      }, fast ? 0 : Math.max(0, t.due - vnow()));
+    };
+    timers.set(id, t); t.arm(); return id;
+  };
+  window.clearTimeout = id => { const t = timers.get(id); if(t){ if(t.h) rCT(t.h); timers.delete(id); } else rCT(id); };
+  const rearm = () => timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } t.arm(); });
+  const anims = () => document.getAnimations ? document.getAnimations() : [];
+  const why = new Set();
+  function hold(k){ why.add(k); if(pausedAt !== null) return; pausedAt = RN();
+    timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } }); anims().forEach(a => { try{ a.pause(); }catch(e){} }); }
+  function release(k){ why.delete(k); if(why.size || pausedAt === null) return;
+    off += RN() - pausedAt; pausedAt = null; timers.forEach(t => t.arm());
+    anims().forEach(a => { try{ if(a.playState === 'paused') a.play(); }catch(e){} }); }
+  addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const capEl = $('capT') || $('cap') || document.querySelector('.cap');
+    const playBtn = $('play') || $('replay');
+    let next = $('next'), ownNext = false;
+    if(!capEl || !playBtn) return;
+    const st = document.createElement('style');
+    st.textContent = '#play,#replay,#bk,#pz,#gnext{flex:none;padding-left:10px!important;padding-right:10px!important;white-space:nowrap}#bk:disabled{opacity:.4}#gnext[hidden]{display:none!important}.gated{animation:gp 1.2s ease-in-out infinite}@keyframes gp{50%{opacity:.75}}@media (prefers-reduced-motion:reduce){.gated{animation:none}}@media (max-width:480px){#play,#replay,#bk,#pz{padding-left:7px!important;padding-right:7px!important;font-size:13px!important}#next,#gnext{font-size:13px!important;padding-left:6px!important;padding-right:6px!important;letter-spacing:0!important}}';
+    document.head.appendChild(st);
+    playBtn.textContent = '最初にもどる';
+    const bk = document.createElement('button'); bk.id = 'bk'; bk.type = 'button'; bk.textContent = '戻る'; playBtn.after(bk);
+    const pz = document.createElement('button'); pz.id = 'pz'; pz.type = 'button'; bk.after(pz);
+    if(!next){ next = document.createElement('button'); next.id = 'gnext'; next.type = 'button'; next.className = 'primary'; next.hidden = true; next.textContent = '次へ ▶'; pz.after(next); ownNext = true; }
+    let userPause = false;
+    const showPz = () => { pz.textContent = userPause ? '▶ 再開' : '⏸ 止める'; pz.setAttribute('aria-pressed', userPause); };
+    showPz();
+    const unpause = () => { if(userPause){ userPause = false; release('user'); showPz(); } };
+    pz.addEventListener('click', () => { userPause = !userPause; userPause ? hold('user') : release('user'); showPz(); });
+
+    // この問題を開いてからの「進んだ操作」の記録（'gate'＝説明のつづき、それ以外＝押したボタン）
+    let log = [];
+    const updBk = () => { bk.disabled = !log.length; };
+    const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+    const curTab = () => tabs().findIndex(b => b.getAttribute('aria-selected') === 'true');
+    const locOf = el => {
+      const sel = el.id ? '#' + el.id : el.dataset && el.dataset.s != null ? `[data-s="${el.dataset.s}"]`
+        : el.classList.contains('node') ? '.node' : el.tagName.toLowerCase();
+      return {sel, i: [...document.querySelectorAll(sel)].indexOf(el)};
+    };
+    const hit = el => el && el.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window}));
+
+    let shownHTML = capEl.innerHTML, shownTxt = capEl.textContent.trim(), pend = null, savedLabel = '', userAct = false;
+    const GL = '次へ ▶（つづき）';
+    const obs = new MutationObserver(() => {
+      const txt = capEl.textContent.trim();
+      if(txt === shownTxt) return;
+      if(userAct || !shownTxt || !txt || txt.startsWith(shownTxt)){ shownHTML = capEl.innerHTML; shownTxt = txt; return; }
+      pend = {html:capEl.innerHTML, txt};
+      capEl.innerHTML = shownHTML; obs.takeRecords();
+      hold('gate');
+      if(ownNext) next.hidden = false;
+      else if(next.textContent !== GL){ savedLabel = next.textContent; next.textContent = GL; }
+      next.classList.add('gated');
+      if(rq) pump();
+    });
+    obs.observe(capEl, {childList:true, subtree:true, characterData:true});
+    function endGate(show){
+      if(!pend) return;
+      if(show){ capEl.innerHTML = pend.html; shownHTML = pend.html; shownTxt = pend.txt; obs.takeRecords(); log.push('gate'); updBk(); }
+      pend = null; next.classList.remove('gated');
+      if(ownNext) next.hidden = true; else if(next.textContent === GL) next.textContent = savedLabel;
+      release('gate');
+    }
+    const ctl = e => e.target.closest && e.target.closest('button,input,select,[role="button"],[role="tab"],.node');
+    document.addEventListener('click', e => {
+      const c = ctl(e); if(!c || c === pz || c === bk) return;
+      if(c === next && pend){ e.preventDefault(); e.stopImmediatePropagation(); unpause(); endGate(true); return; }
+      if(c === playBtn){
+        // 「最初にもどる」＝いま開いている問題を最初から（問題を開いた直後の状態へ）
+        const t = tabs()[curTab()];
+        if(t){ e.preventDefault(); e.stopImmediatePropagation(); hit(t); return; }
+      }
+      endGate(false); unpause();
+      userAct = true; rST(() => { userAct = false; }, 0);
+      if(c.getAttribute('role') === 'tab'){ log = []; updBk(); return; }
+      if(c.matches('input,select')) return;
+      const before = curTab();
+      log.push(locOf(c)); updBk();
+      rST(() => { if(curTab() !== before){ log = []; updBk(); } }, 0);
+    }, true);
+    ['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => {
+      if(e.target === pz || e.target === bk) return;
+      if(t === 'input'){ endGate(false); unpause(); }
+      userAct = true; rST(() => { userAct = false; }, 0);
+    }, true));
+
+    // 「戻る」＝この問題を最初からやり直し、1つ前の所まで早送りで再現する
+    let rq = null, guard = 0;
+    function finish(){
+      rq = null; rCT(guard);
+      if(fast){ fast = false; rearm(); }
+    }
+    function pump(){
+      while(rq && rq.length){
+        const a = rq[0];
+        if(a === 'gate'){ if(!pend) return; rq.shift(); endGate(true); continue; }
+        rq.shift();
+        const el = document.querySelectorAll(a.sel)[a.i];
+        if(!el){ finish(); return; }
+        hit(el);
+      }
+      finish();
+    }
+    bk.addEventListener('click', () => {
+      if(!log.length || rq) return;
+      const want = log.slice(0, -1), t = tabs()[curTab()];
+      unpause();
+      if(!t) return;
+      hit(t);                       // 問題の最初へ（ここで記録は空になる）
+      if(!want.length){ updBk(); return; }
+      rq = want; fast = true; rearm();
+      guard = rST(finish, 8000);    // 念のため：再現できなければ早送りをやめる
+      pump();
+    });
+    updBk();
+  });
+})();
+</script>
+
+<title>中3 p28 問7 記録テープと台車〔運動〕</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#eef3f6; --card:#ffffff; --ink:#17232d; --sub:#5a6b78; --line:#cdd8e0;
+  --btn:#17232d; --btnInk:#ffffff; --soft:#e3ebf0; --hl:#fff1c9;
+  --paper:#fbfaf4; --paperE:#cfc9b4; --tack:#c94a3a; --spring:#5f6b74; --scale:#f1e7c8; --scaleE:#a8975f;
+  --fa:#8a4fc4; --fb:#1d6fc0; --f:#d2453b; --fs:#2f8a5a; --area:#e08a1e; --ok:#2f8a5a; --grav:#d2453b;
+  --font:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --paper:#1e2a32; --paperE:#3d4c57; --tack:#ff7a68; --spring:#a9b7c1; --scale:#5d5440; --scaleE:#9c8f6a;
+  --fa:#c08cff; --fb:#5fb0ff; --f:#ff6b5f; --fs:#4fcf8c; --area:#f2a54a; --ok:#4fcf8c; --grav:#ff6b5f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --paper:#1e2a32; --paperE:#3d4c57; --tack:#ff7a68; --spring:#a9b7c1; --scale:#5d5440; --scaleE:#9c8f6a;
+  --fa:#c08cff; --fb:#5fb0ff; --f:#ff6b5f; --fs:#4fcf8c; --area:#f2a54a; --ok:#4fcf8c; --grav:#ff6b5f; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);margin:0}
+body{color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.5;
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+button{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;padding:5px 10px;font-weight:500}
+button:focus-visible{outline:2px solid var(--fb);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:700}
+sub{font-size:.7em;vertical-align:-.2em;line-height:0}
+.prob{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14.5px;line-height:1.55}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cap{background:var(--hl);padding:5px 10px;font-size:13px;font-weight:700;height:48px;overflow:hidden;display:flex;align-items:center;line-height:1.4}
+svg{display:block;width:100%;height:auto}
+.tabs{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+.tabs button{padding:4px 0;font-size:13.5px}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+.tabs button.done:not([aria-selected="true"])::after{content:"✓";font-size:10px;color:var(--ok);margin-left:1px}
+.ans{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:5px}
+.q{margin:0;font-size:14.5px;line-height:1.6}
+.q .no{font-weight:700;margin-right:4px}
+.q .blank{background:var(--hl);border-radius:4px;padding:0 2px;font-weight:700;color:var(--grav)}
+.q u{text-decoration:none;border-bottom:1.5px solid var(--ok);font-weight:700}
+.reveal{display:flex;flex-direction:column;gap:2px}
+.reveal.wait{color:var(--sub);font-size:13px}
+.a{font-weight:700;font-size:15.5px}
+.a::before{content:"答え";font-size:11px;color:#fff;background:var(--grav);border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:2px;font-weight:700}
+.why{color:var(--sub);font-size:13px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.bar div{max-width:520px;margin:0 auto;display:flex;gap:8px}
+.bar button{padding:9px 0;font-size:14.5px}
+#play{flex:1}
+#next{flex:2}
+.tabs button{font-size:12px;padding:4px 0;letter-spacing:-.02em}
+:root{--skin:#f2c9a5;--skin2:#c98f62}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--skin:#d8a882;--skin2:#a06c45}}
+:root[data-theme="dark"]{--skin:#d8a882;--skin2:#a06c45}
+.tabs{grid-template-columns:repeat(5,1fr)}
+.tabs button{font-size:13px}
+</style>
+
+<div class="wrap">
+  <div class="prob">なめらかな水平面（図1）と、なめらかな斜面（図2）に置いた台車を、手で左向きにおし出した。台車の運動を1秒間に60回打点する記録タイマーで記録した。図3は、手が離れたあとの記録テープ a〜c。</div>
+  <div class="stage">
+    <div class="cap" id="cap" aria-live="polite"></div>
+    <svg id="svg" viewBox="0 0 360 230" role="img" aria-label="台車の運動と記録テープ"></svg>
+  </div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ans">
+    <p class="q" id="q"></p>
+    <div id="rv"></div>
+  </div>
+</div>
+<div class="bar"><div>
+  <button id="play">▶ もう一度</button>
+  <button id="next" class="primary"></button>
+</div></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const svg = $('svg');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const T = (x, y, s, o = '') => `<text x="${x}" y="${y}" ${o}>${s}</text>`;
+const sz = (n, c = 'var(--ink)', b = '') => `font-size="${n}" fill="${c}" ${b ? 'font-weight="700"' : ''}`;
+const halo = 'stroke="var(--card)" stroke-width="3.5" paint-order="stroke"';
+const END = 'text-anchor="end"', MID = 'text-anchor="middle"';
+function arrow(x1, y1, x2, y2, col, w = 3){
+  const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+  if(L < 2) return '';
+  const hl = Math.min(9, L * .6);
+  const p1 = [x2 - hl * Math.cos(a - .42), y2 - hl * Math.sin(a - .42)];
+  const p2 = [x2 - hl * Math.cos(a + .42), y2 - hl * Math.sin(a + .42)];
+  const ex = x2 - hl * .7 * Math.cos(a), ey = y2 - hl * .7 * Math.sin(a);
+  return `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>` +
+         `<polygon points="${x2},${y2} ${p1} ${p2}" fill="${col}"/>`;
+}
+let tab = 0, token = 0, skip = false, S = null;
+const shown = new Set();
+(function loop(){ if(S) draw(); requestAnimationFrame(loop); })();
+const cap = t => { $('cap').innerHTML = `<span>${t}</span>`; };
+const wait = (ms, tk) => new Promise((res, rej) => {
+  if(skip || reduce) return tk === token ? res() : rej(0);
+  setTimeout(() => tk === token ? res() : rej(0), ms);
+});
+function tw(to, ms, tk, ease){
+  const from = {}; for(const k in to) from[k] = S[k];
+  return new Promise((res, rej) => {
+    if(tk !== token) return rej(0);
+    if(skip || reduce){ Object.assign(S, to); return res(); }
+    const t0 = performance.now();
+    const step = t => {
+      if(tk !== token) return rej(0);
+      const p = Math.min(1, (t - t0) / ms),
+            e = ease === 'lin' ? p : p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      for(const k in to) S[k] = from[k] + (to[k] - from[k]) * e;
+      if(p < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+function base(o = {}){
+  S = Object.assign({sc:0, mode:'flat', t:0, pu:0, hd:1, fv:0, fm:0, sp:0, st:0, abc:0, hl:-1, mk:0, ask:0}, o);
+}
+const dot = (x, y, r = 2.2) => `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--ink)"/>`;
+const rad = d => d * Math.PI / 180;
+// 運動のしかた：p＝おし出した後に進んだ距離(px)、v＝速さ(0〜1)
+const MV = {
+  flat:{ang:0,  O:[20,140], u0:240, dir:-1, p:t => 170 * t,              v:t => .6,              k:1.7},
+  down:{ang:14, O:[20,172], u0:240, dir:-1, p:t => 30 * t + 150 * t * t,  v:t => (30 + 300 * t) / 330, k:1.6},
+  up:  {ang:14, O:[20,172], u0:70,  dir:1,  p:t => 220 * t - 110 * t * t, v:t => 1 - t,           k:2.6},
+};
+function hand(x, y, dir){ // dir=-1 左向きにおす（手は右側）
+  return `<g transform="translate(${x},${y}) scale(${dir < 0 ? 1 : -1},1)">` +
+    `<line x1="10" y1="0" x2="44" y2="-8" stroke="var(--skin2)" stroke-width="8" stroke-linecap="round"/>` +
+    `<rect x="0" y="-8" width="15" height="16" rx="7" fill="var(--skin)" stroke="var(--skin2)"/></g>`;
+}
+function scene(){
+  const m = MV[S.mode], th = rad(m.ang), c = Math.cos(th), s = Math.sin(th), [ox, oy] = m.O;
+  const P = u => [ox + u * c, oy - u * s];
+  const p = m.p(S.t), uc = m.u0 + m.dir * (S.pu * 14 + p);
+  let h = '';
+  const [ex, ey] = P(330);
+  if(m.ang) h += `<polygon points="${ox},${oy} ${ex},${ey} ${ex},${oy}" fill="var(--soft)" stroke="var(--line)"/>`;
+  h += `<line x1="${ox}" y1="${oy}" x2="${ex}" y2="${ey}" stroke="var(--ink)" stroke-width="1.6"/>`;
+  h += T(m.ang ? 300 : 80, m.ang ? oy - 8 : oy + 18, m.ang ? 'なめらかな斜面' : 'なめらかな水平面', sz(11, 'var(--sub)', 1) + ' ' + MID);
+  // テープ（台車〜タイマー）
+  const [t1x, t1y] = P(uc + 30), [t2x, t2y] = P(318);
+  h += `<line x1="${t1x - 12 * s}" y1="${t1y - 12 * c}" x2="${t2x - 12 * s}" y2="${t2y - 12 * c}" stroke="var(--paperE)" stroke-width="4"/>`;
+  const [tx, ty] = P(300);
+  h += `<g transform="translate(${tx},${ty}) rotate(${-m.ang})"><rect x="0" y="-22" width="30" height="22" rx="3" fill="var(--scale)" stroke="var(--scaleE)"/></g>`;
+  h += T(tx + 14, ty - 28 - 8 * s * 4, '記録タイマー', sz(11, 'var(--sub)', 1) + ' ' + MID);
+  const [cx, cy] = P(uc);
+  h += `<g transform="translate(${cx},${cy}) rotate(${-m.ang})"><rect x="-30" y="-26" width="60" height="15" rx="3" fill="var(--fb)" opacity=".92"/>` +
+    `<rect x="-4" y="-38" width="8" height="12" fill="var(--fb)" opacity=".7"/>` +
+    `<circle cx="-18" cy="-6" r="6" fill="var(--ink)"/><circle cx="18" cy="-6" r="6" fill="var(--ink)"/></g>`;
+  // 手
+  if(S.hd > 0){
+    const uh = m.u0 + m.dir * S.pu * 14 - m.dir * 32, [hx, hy] = P(uh);
+    h += `<g opacity="${S.hd}" transform="translate(${hx - 18 * s},${hy - 18 * c}) rotate(${-m.ang})">` + hand(0, 0, m.dir) + '</g>';
+  }
+  const mid = [cx - 18 * s, cy - 18 * c];
+  if(S.fv > 0){
+    h += `<g opacity="${S.fv}">` + arrow(mid[0], mid[1], mid[0], mid[1] + 48, 'var(--grav)', 2.6) + T(mid[0] + 6, mid[1] + 50, '重力', sz(11.5, 'var(--grav)', 1) + ' ' + halo) +
+      arrow(cx, cy, cx, cy - 66, 'var(--fb)', 2.6) + T(cx + 6, cy - 60, '面が台車をおす力', sz(11.5, 'var(--fb)', 1) + ' ' + halo) + '</g>';
+  }
+  if(S.fm > 0){
+    h += `<g opacity="${S.fm}">` + arrow(cx - 40, cy - 50, cx - 100, cy - 50, 'var(--fs)', 3) + T(cx - 70, cy - 58, '運動の向き', sz(11.5, 'var(--fs)', 1) + ' ' + MID + ' ' + halo) +
+      T(cx - 70, cy - 32, 'この向きの力は？', sz(12, 'var(--grav)', 1) + ' ' + MID + ' ' + halo) + '</g>';
+  }
+  if(S.sp > 0){
+    const v = S.pu < 1 ? 0 : m.v(S.t);
+    h += `<g opacity="${S.sp}">` + T(12, 22, '速さ', sz(12, 'var(--sub)', 1)) +
+      `<rect x="44" y="11" width="150" height="14" rx="3" fill="var(--soft)"/><rect x="44" y="11" width="${150 * v}" height="14" rx="3" fill="var(--area)"/></g>`;
+  }
+  // 打点されたテープ（左が先）
+  if(S.st > 0){
+    h += `<g opacity="${S.st}">` + T(14, 192, '手が離れてからのテープ（左はしが先に打たれた点）', sz(11, 'var(--sub)', 1));
+    h += `<rect x="12" y="198" width="336" height="18" fill="var(--paper)" stroke="var(--paperE)"/>`;
+    for(let k = 0; k < 10; k++){ const tk = k / 9; if(S.t + 1e-6 >= tk && S.pu >= 1) h += dot(22 + m.p(tk) * m.k, 207, 2.4); }
+    h += '</g>';
+  }
+  return h;
+}
+const TAPE = {
+  a:[0, 2.0, 3.8, 5.4, 6.8, 8.0, 9.0, 9.8, 10.4, 10.8],
+  b:[0, 0.3, 0.8, 1.5, 2.5, 3.7, 5.0, 6.6, 8.4, 10.4],
+  c:[0, .9, 1.8, 2.7, 3.6, 4.5, 5.4, 6.3, 7.2, 8.1, 9.0, 9.9, 10.8],
+};
+const KIND = {a:'だんだんせまく → 遅くなる', b:'だんだん広く → 速くなる', c:'等しい → 速さが一定'};
+function tapes(){
+  const x0 = 36, k = 28;
+  let h = '';
+  for(let v = 0; v <= 10; v++){ h += `<line x1="${x0 + v * k}" y1="34" x2="${x0 + v * k}" y2="40" stroke="var(--sub)"/>` + T(x0 + v * k, 30, v, sz(11, 'var(--sub)') + ' ' + MID); }
+  h += T(350, 30, 'cm', sz(11, 'var(--sub)') + ' ' + END);
+  ['a', 'b', 'c'].forEach((n, i) => {
+    const y = 52 + i * 52, on = S.hl === i;
+    h += T(22, y + 16, n, sz(14, 'var(--ink)', 1) + ' ' + MID);
+    h += `<rect x="${x0 - 4}" y="${y}" width="${318}" height="24" fill="${on ? 'var(--hl)' : 'var(--paper)'}" stroke="${on ? 'var(--area)' : 'var(--paperE)'}" stroke-width="${on ? 2.2 : 1.2}"/>`;
+    TAPE[n].forEach(d => { h += dot(x0 + d * k, y + 12, 2.3); });
+    if(S.mk > 0) h += T(x0 + 150, y + 40, KIND[n], sz(11.5, on ? 'var(--grav)' : 'var(--sub)', 1) + ' ' + MID + ` opacity="${S.mk}"`);
+  });
+  return h;
+}
+function draw(){
+  let h = `<rect x="0" y="0" width="360" height="230" fill="var(--card)"/>`;
+  if(S.sc > 0) h += `<g opacity="${S.sc}">` + scene() + '</g>';
+  if(S.abc > 0) h += `<g opacity="${S.abc}">` + tapes() + '</g>';
+  svg.innerHTML = h;
+}
+const BL = s => `<span class="blank">（ ${s} ）</span>`;
+async function push(tk){
+  await tw({pu:1}, 700, tk);
+  await tw({hd:0}, 300, tk);
+}
+const Q = [
+  { t:'(1)ア', n:'(1)', q:() => `図1の台車：台車の運動の向きに力はほとんど${BL('ア')}ので、速さは（ イ ）と考えられる。`,
+    a:'はたらかない', w:'なめらかな水平面では、重力と面が台車をおす力（上下の力）がつり合い、運動の向き（左右）の力はほとんどない。',
+    rc:'運動の向きの力は はたらかない', rev:{},
+    async run(tk){
+      base({sc:1, mode:'flat'});
+      cap('手で台車を左向きにおし出す');
+      await wait(400, tk); await push(tk);
+      await tw({t:.45}, 1800, tk, 'lin');
+      cap('台車にはたらく力を見てみよう');
+      await tw({fv:1}, 600, tk);
+      await wait(2000, tk);
+      cap('上下の力はつり合っている。では運動の向き（左）には？');
+      await tw({fm:1}, 600, tk);
+      await wait(1800, tk);
+      cap('手が離れたあと、運動の向きに力ははたらいている？');
+    }},
+  { t:'(1)イ', n:'(1)', q:() => `台車の運動の向きに力はほとんど（はたらかない）ので、速さは${BL('イ')}と考えられる。`,
+    a:'一定（変わらない）', w:'運動の向きに力がはたらかなければ、速さは変わらない（等速直線運動）。',
+    rc:'速さは 一定', rev:{},
+    async run(tk){
+      base({sc:1, mode:'flat', sp:1, st:1});
+      cap('おし出したあとの速さと、テープの打点を見よう');
+      await wait(500, tk); await push(tk);
+      await tw({t:1}, 4200, tk, 'lin');
+      await wait(800, tk);
+      cap('速さのメーターと打点の間かくはどうなっている？');
+    }},
+  { t:'(1)ウ', n:'(1)', q:() => `したがって、この運動を記録したテープは図3の${BL('ウ')}であると考えられる。`,
+    a:'c', w:'打点の間かくが等しいテープは c。一定の時間に同じ距離ずつ進んでいる。',
+    rc:'間かくが等しい c', rev:{hl:2, mk:1},
+    async run(tk){
+      base({sc:1, mode:'flat', st:1, pu:1, hd:0, t:1});
+      cap('速さが一定 → 打点の間かくは等しくなる');
+      await wait(2200, tk);
+      cap('図3のテープ a〜c と比べよう');
+      await tw({sc:0, abc:1}, 700, tk);
+      await wait(1600, tk);
+      cap('打点の間かくが等しいテープはどれ？');
+    }},
+  { t:'(2)', q:() => '図2の台車と同じような速さの変化をするものはどれか。<br>ア ブレーキをかけている自動車　イ すべり落ちるウォータースライダー　ウ 走り幅跳びの選手',
+    a:'イ', w:'斜面を下る台車は、斜面に沿った重力の分力を受けて、だんだん速くなる。すべり落ちるウォータースライダーも同じ。アはだんだん遅くなる。',
+    rc:'だんだん速くなる → イ', rev:{},
+    async run(tk){
+      base({sc:1, mode:'down', sp:1, st:1});
+      cap('斜面で、台車を左向き（下り）におし出す');
+      await wait(500, tk); await push(tk);
+      await tw({t:1}, 3800, tk, 'lin');
+      await wait(800, tk);
+      cap('速さはだんだん大きく、打点の間かくはだんだん広くなった');
+      await wait(2200, tk);
+      cap('同じように、だんだん速くなる運動は ア〜ウ のどれ？');
+    }},
+  { t:'(3)', q:() => '図2の台車を、斜面に沿って上るように手で右向きにおし出した。手が離れたあとのテープは、図3の a〜c のどれに似ているか。',
+    a:'a', w:'斜面を上るときは、運動と反対向き（斜面に沿って下向き）に力がはたらき、だんだん遅くなる。打点の間かくがだんだんせまくなる a。',
+    rc:'だんだん遅くなる → 間かくがせまくなる a', rev:{hl:0, mk:1},
+    async run(tk){
+      base({sc:1, mode:'up', sp:1, st:1});
+      cap('こんどは右向き（上り）におし出す');
+      await wait(500, tk); await push(tk);
+      await tw({t:1}, 3800, tk, 'lin');
+      await wait(800, tk);
+      cap('速さはだんだん小さく、打点の間かくはだんだんせまくなった');
+      await wait(2200, tk);
+      cap('図3のテープと比べよう');
+      await tw({sc:0, abc:1}, 700, tk);
+      await wait(1400, tk);
+      cap('間かくがだんだんせまくなるテープはどれ？');
+    }},
+];
+// ---------- 画面 ----------
+let started = false;
+function play(){ token++; Q[tab].run(token).catch(() => {}); }
+function render(){
+  $('tabs').innerHTML = Q.map((x, i) =>
+    `<button role="tab" aria-selected="${i === tab}" class="${shown.has(i) ? 'done' : ''}" data-i="${i}">${x.t}</button>`).join('');
+  const x = Q[tab];
+  $('q').innerHTML = `<span class="no">${x.n || x.t}</span>${x.q()}`;
+  if(shown.has(tab)){
+    $('rv').className = 'reveal';
+    $('rv').innerHTML = `<span class="a">${x.a}</span><span class="why">${x.w}</span>`;
+    $('next').textContent = tab < Q.length - 1 ? `次の問題 ${Q[tab + 1].t} へ ▶` : `${Q[0].t} にもどる`;
+  } else {
+    $('rv').className = 'reveal wait';
+    $('rv').textContent = started ? 'アニメを見て考えよう。「次へ」で答えが出ます。' : 'まず問題を読もう。「次へ」でアニメが始まります。';
+    $('next').textContent = started ? '次へ（答えを見る）' : '次へ（アニメを見る）';
+  }
+}
+function preview(){
+  token++;
+  Q[tab].run(token).catch(() => {});
+  token++;
+  cap('問題を読んだら「次へ」を押そう。アニメが始まります');
+}
+function reveal(){
+  const x = Q[tab], tk = ++token;
+  skip = true;
+  x.run(tk).finally(() => { skip = false; }).then(() => {
+    if(tk !== token) return;
+    cap(`答え：${x.rc}`);
+    tw(x.rev, 900, tk).catch(() => {});
+  }).catch(() => {});
+}
+$('next').onclick = () => {
+  if(!started){ started = true; render(); play(); }
+  else if(!shown.has(tab)){ shown.add(tab); render(); reveal(); }
+  else go((tab + 1) % Q.length);
+};
+function go(i){ tab = i; shown.delete(i); started = false; render(); preview(); }
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) go(+b.dataset.i); });
+$('play').onclick = () => { if(!started){ started = true; render(); } play(); };
+function fixAnsHeight(){
+  const box = document.querySelector('.ans'), keep = new Set(shown), t0 = tab;
+  box.style.minHeight = '';
+  let h = 0;
+  Q.forEach((_, i) => { tab = i; shown.add(i); render(); h = Math.max(h, box.offsetHeight); });
+  shown.clear(); keep.forEach(i => shown.add(i));
+  tab = t0; render();
+  box.style.minHeight = h + 'px';
+}
+addEventListener('resize', fixAnsHeight);
+document.fonts && document.fonts.ready.then(fixAnsHeight);
+render(); fixAnsHeight();
+preview();
+})();
+</script>
+
+<!-- autofit: 画面サイズに合わせて全体を拡大（スマホは今まで通り、タブレットは画面いっぱい） -->
+<script>
+(() => {
+  const root = document.documentElement;
+  const MIN_W = 600;   // これより狭い画面（スマホ）は拡大しない
+  const BASE_W = 360;  // 拡大後も、ページの横幅はこれ以上を保つ
+  const overflows = () => {
+    const y = scrollY;
+    scrollTo(0, 1e6);
+    const o = scrollY > 1;
+    scrollTo(0, y);
+    return o;
+  };
+  function fit(){
+    const W = innerWidth, H = innerHeight;
+    root.style.zoom = '';
+    if(W < MIN_W || !('zoom' in root.style)) return;
+    let lo = 1, hi = Math.max(1, W / BASE_W);
+    root.style.zoom = hi;
+    if(!overflows()) return;
+    for(let i = 0; i < 9; i++){
+      const m = (lo + hi) / 2;
+      root.style.zoom = m;
+      if(overflows()) hi = m; else lo = m;
+    }
+    root.style.zoom = Math.max(1, lo * 0.95);
+    scrollTo(0, 0);
+  }
+  let raf = 0;
+  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTimeout(fit, 0)); };
+  addEventListener('resize', later);
+  addEventListener('orientationchange', later);
+  fit();
+  document.fonts && document.fonts.ready.then(later);
+  setTimeout(later, 400);
+})();
+</script>
+
+</body></html>

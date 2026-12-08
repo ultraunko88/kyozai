@@ -1,0 +1,422 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>中2 p24 問1 x＋y＝2 のグラフ〔一次関数〕</title>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: 方眼ノート。左に解説カード、右に表と座標平面。スマホでは縦積み */
+:root{
+  --bg:#f3f6f9; --paper:#ffffff; --ink:#1d2733; --muted:#5d6b7a;
+  --grid:#d3dde8; --axis:#36424f; --line:#e0523a; --pt:#2457c5; --pt-soft:#8fa9e0;
+  --hi:#fff1b8; --hi-ink:#7a5a00; --ok:#1d8a5b; --rule:#e2e8ef;
+  --display:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;
+  --body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
+  --math:"Times New Roman",Times,serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141a21; --paper:#1c242d; --ink:#e7edf3; --muted:#9aa8b6;
+  --grid:#2f3b48; --axis:#b9c5d1; --line:#ff7a5e; --pt:#7ea6ff; --pt-soft:#4d6aa8;
+  --hi:#4a3d10; --hi-ink:#ffd970; --ok:#4fd19a; --rule:#2c3640; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141a21; --paper:#1c242d; --ink:#e7edf3; --muted:#9aa8b6;
+  --grid:#2f3b48; --axis:#b9c5d1; --line:#ff7a5e; --pt:#7ea6ff; --pt-soft:#4d6aa8;
+  --hi:#4a3d10; --hi-ink:#ffd970; --ok:#4fd19a; --rule:#2c3640; color-scheme:dark}
+
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.7}
+.wrap{max-width:1080px;margin:0 auto;padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:16px}
+header h1{font-family:var(--display);font-size:1.45rem;margin:0;text-wrap:balance}
+header p{margin:2px 0 0;color:var(--muted);font-size:.92rem}
+.num{display:inline-grid;place-items:center;width:1.6em;height:1.6em;border:2px solid var(--ink);border-radius:4px;margin-right:.4em;font-size:.9em}
+i.v{font-family:var(--math);font-style:italic;font-size:1.12em;padding:0 .05em}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}
+@media (max-width:820px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:18px}
+.explain{display:flex;flex-direction:column;gap:12px;min-height:340px}
+.tag{font-family:var(--display);font-weight:700;font-size:.82rem;letter-spacing:.06em;color:var(--pt)}
+.explain h2{font-family:var(--display);font-size:1.2rem;margin:0;text-wrap:balance}
+.body{min-width:0}
+.body p{margin:0 0 .6em}
+.calc{font-size:1.08rem;margin:.3em 0;padding:.35em .7em;border-left:3px solid var(--grid);opacity:0;transform:translateY(6px);animation:in .5s forwards}
+.calc b{color:var(--line)}
+.box{background:var(--hi);color:var(--hi-ink);border-radius:6px;padding:.5em .8em;margin:.5em 0;opacity:0;animation:in .5s forwards}
+.ans{border:2px solid var(--ok);border-radius:8px;padding:.5em .8em;margin:.4em 0;opacity:0;animation:in .5s forwards}
+.ans strong{color:var(--ok)}
+.eq{font-size:1.25rem;margin:.25em 0;padding:.1em .5em;white-space:nowrap}
+.eq b,.calc b{color:var(--line)}
+.slot{display:inline-grid;vertical-align:middle;margin:0 .15em;border:2px dashed var(--pt);border-radius:6px;padding:0 .2em;min-width:1.4em;text-align:center;line-height:1.3}
+.slot>span{grid-area:1/1}
+.sx{animation:out .4s forwards}
+.sn{opacity:0;transform:translateY(-1.4em);animation:drop .5s cubic-bezier(.3,1.4,.5,1) forwards;color:var(--pt);font-weight:700}
+@keyframes out{to{opacity:0;transform:scale(.4)}}
+@keyframes drop{to{opacity:1;transform:none}}
+.mv0{display:inline-block;color:var(--pt);animation:pulse .8s .2s 2}
+.mv{display:inline-block;color:var(--line);font-weight:700;opacity:0;transform:translateX(-5.5em);animation:slide 1.2s 1.3s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes slide{0%{opacity:.4}100%{opacity:1;transform:none}}
+@keyframes pulse{50%{transform:scale(1.35)}}
+.fadein{opacity:0;animation:in .5s forwards}
+@keyframes in{to{opacity:1;transform:none}}
+
+.right{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;table-layout:fixed;min-width:360px;font-variant-numeric:tabular-nums;text-align:center;font-size:1.05rem}
+th,td{border:1px solid var(--axis);padding:.35em .2em;transition:background .3s}
+td{border-left-style:dashed;border-right-style:dashed}
+th{width:2.6em;font-family:var(--math);font-style:italic;font-weight:normal;font-size:1.15rem}
+td.hi{background:var(--hi);color:var(--hi-ink)}
+td .val{display:inline-block;opacity:0;transform:scale(.4);transition:opacity .35s,transform .35s;color:var(--line);font-weight:700}
+td .val.on{opacity:1;transform:none}
+svg{width:100%;max-width:440px;height:auto;display:block;margin:0 auto}
+.g-grid line{stroke:var(--grid);stroke-width:1}
+.g-axis line{stroke:var(--axis);stroke-width:1.6}
+.lab{fill:var(--axis);font-family:var(--math);font-size:15px}
+.lab.it{font-style:italic;font-size:17px}
+.pt{fill:var(--pt);opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(0);transition:opacity .3s,transform .4s cubic-bezier(.3,1.6,.5,1)}
+.pt.on{opacity:1;transform:none}
+.pt.soft{fill:var(--pt-soft)}
+.ptlab{fill:var(--pt);font-size:12px;font-family:var(--body);opacity:0;transition:opacity .3s}
+.ptlab.on{opacity:1}
+.guide{stroke:var(--pt);stroke-width:1.4;stroke-dasharray:4 3;opacity:0;fill:none}
+.guide.flash{animation:flash 1.3s ease}
+@keyframes flash{0%{opacity:0}25%{opacity:.9}70%{opacity:.9}100%{opacity:0}}
+#gline{stroke:var(--line);stroke-width:3;fill:none;stroke-linecap:round;transition:stroke-dashoffset 1.4s ease}
+.fade{opacity:0;transition:opacity .5s}
+.fade.on{opacity:1}
+.slope path{stroke:var(--ok);stroke-width:2.6;fill:none}
+.slope text{fill:var(--ok);font-weight:700;font-size:14px;font-family:var(--body)}
+.icpt circle{fill:none;stroke:var(--ok);stroke-width:2.6}
+.icpt text{fill:var(--ok);font-weight:700;font-size:14px;font-family:var(--body)}
+.icpt circle.ring{animation:ring 1.4s ease-out infinite}
+@keyframes ring{0%{r:8;opacity:1}100%{r:20;opacity:0}}
+
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font-family:var(--display);font-weight:700;font-size:1rem;border-radius:8px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);padding:.5em 1em;cursor:pointer}
+button:hover:not(:disabled){background:var(--hi);color:var(--hi-ink)}
+button:focus-visible{outline:3px solid var(--pt);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+button.primary{background:var(--ink);color:var(--paper)}
+button.primary:hover:not(:disabled){background:var(--pt);color:#fff;border-color:var(--pt)}
+.counter{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;font-size:.9rem}
+.dots{display:flex;gap:5px;flex-wrap:wrap}
+.dots span{width:9px;height:9px;border-radius:50%;background:var(--grid);transition:background .3s}
+.dots span.done{background:var(--pt)}
+/* スマホ：1画面に収める。表→グラフ→解説→ボタンの順に縦に並べ、グラフが残りの高さを使う */
+@media (max-width:820px){
+  html,body{height:100%}
+  body{font-size:14px;line-height:1.5}
+  .wrap{height:100%;box-sizing:border-box;padding-block:8px;gap:8px}
+  header h1{font-size:1.02rem}
+  header p{display:none}
+  .main{display:flex;flex-direction:column;align-items:stretch;gap:8px;flex:1 1 auto;min-height:0}
+  .right{display:contents}
+  .card{padding:8px 10px;border-radius:8px}
+  .tblwrap{order:1;flex:0 0 auto}
+  table{min-width:0;font-size:.9rem}
+  th,td{padding:.12em 0}
+  th{width:1.8em}
+  .plotcard{order:2;flex:1 1 0;min-height:140px;padding:4px}
+  .plotcard svg{width:100%;height:100%;max-width:none}
+  .explain{order:3;flex:0 0 42%;min-height:0;overflow-y:auto;gap:2px;transition:flex-basis .4s}
+  .nograph .explain{flex-basis:58%}
+  .explain h2{font-size:1rem}
+  .tag{font-size:.75rem}
+  .body p{margin:0 0 .3em}
+  .calc{font-size:.98rem;margin:.1em 0;padding:.1em .55em}
+  .eq{font-size:1.1rem;margin:.1em 0}
+  .box,.ans{padding:.3em .6em;margin:.25em 0}
+  .controls{padding:6px 8px;gap:6px;flex-wrap:nowrap}
+  button{font-size:.88rem;padding:.45em .55em;white-space:nowrap}
+  .dots{display:none}
+  .counter{font-size:.8rem;white-space:nowrap}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;animation-iteration-count:1!important}}
+
+.askq{display:block;width:max-content;max-width:100%;border:2px dashed #e0559a;color:#c2307a;background:color-mix(in srgb,#e0559a 8%,transparent);border-radius:10px;padding:2px 10px;margin:8px 0 0;font-weight:700;font-size:15px}
+
+.askq{display:block;width:max-content;max-width:100%;border:2px dashed #e0559a;color:#c2307a;background:color-mix(in srgb,#e0559a 8%,transparent);border-radius:10px;padding:2px 10px;margin:8px 0 0;font-weight:700;font-size:15px}
+
+@media (orientation:landscape) and (min-width:700px) and (max-height:900px){.wrap{padding-top:8px;padding-bottom:8px}.plotcard svg{max-height:calc(100vh - 250px);width:auto;max-width:100%;margin:0 auto;display:block}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>二元一次方程式 <i class="v">x</i>＋<i class="v">y</i>＝2 のグラフ</h1>
+    <p>「次へ」で一歩ずつ進みます。「自動」で最後まで流すこともできます。</p>
+  </header>
+
+  <div class="main">
+    <section class="card explain" aria-live="polite">
+      <div class="tag" id="tag"></div>
+      <h2 id="title"></h2>
+      <div class="body" id="body"></div>
+    </section>
+
+    <div class="right">
+      <div class="card tblwrap">
+        <table>
+          <tr id="rowx"><th>x</th></tr>
+          <tr id="rowy"><th>y</th></tr>
+        </table>
+      </div>
+      <div class="card plotcard"><svg id="plane" viewBox="-192 -202 398 398" role="img" aria-label="座標平面"></svg></div>
+    </div>
+  </div>
+
+  <div class="card controls">
+    <button id="reset" type="button">最初</button>
+    <button id="auto" type="button">自動</button>
+    <button id="prev" type="button">戻る</button>
+    <button id="next" type="button" class="primary">次へ</button>
+    <div class="dots" id="dots"></div>
+    <span class="counter" id="counter"></span>
+  </div>
+</div>
+
+<script>
+const XS=[-2,-1,0,1,2,3,4];
+const YS=XS.map(x=>2-x);
+const U=30, X=x=>x*U, Y=y=>-y*U;
+const v=s=>`<i class="v">${s}</i>`;
+const neg=n=>n<0?`（${'−'+(-n)}）`:`${n}`;
+const sgn=n=>n<0?'−'+(-n):''+n;
+
+// 代入のアニメーション：箱の中の x が消えて、かっこ付きの数が上から入る
+const xin=x=>x<0?`（−${-x}）`:`（${x}）`;
+const slot=(x,d)=>`<span class="slot"><span class="sx" style="animation-delay:${d}s">${v('x')}</span><span class="sn" style="animation-delay:${d+.4}s">${xin(x)}</span></span>`;
+const mid=x=>x<0?`${-x}`:x===0?'0':`−${x}`;
+function sub(x,d=0){
+  const note=x<0?`<div class="box" style="animation-delay:${d+1.5}s">−（−${-x}）は ＋${-x}（マイナスのマイナスはプラス）</div>`:'';
+  return `<div class="eq">${v('y')}＝−${slot(x,d+.4)}＋2</div>
+  ${note}
+  <div class="calc" style="animation-delay:${d+(x<0?2.3:1.5)}s">${v('y')}＝${mid(x)}＋2</div>
+  <div class="calc" style="animation-delay:${d+(x<0?2.9:2.1)}s">${v('y')}＝<b>${sgn(2-x)}</b></div>`;
+}
+const subLine=(x,d)=>`<div class="calc" style="animation-delay:${d}s">${v('x')}＝${x}：${v('y')}＝−${slot(x,d+.3)}＋2＝${mid(x)}＋2＝<b>${sgn(2-x)}</b></div>`;
+
+const STEPS=[
+ {tag:'問題',title:'何を求める問題かを確認しよう',
+  body:`<p>二元一次方程式 ${v('x')}＋${v('y')}＝2 について答える問題です。</p>
+  <div class="calc">(1) ${v('x')} の値に合う ${v('y')} の値を求めて、表を完成させる</div>
+  <div class="calc" style="animation-delay:.2s">(2) 表の点をとって、グラフをかく</div>
+  <div class="calc" style="animation-delay:.4s">(3) グラフの傾きと切片を答える</div>`,
+  s:{}},
+ {tag:'(1) まず式を変形',title:'y＝ の式に直す',
+  body:`<p>${v('x')} を左辺から右辺へ<strong>移項</strong>します。移項すると符号が変わります。</p>
+  <div class="eq"><span class="mv0">${v('x')}</span>＋${v('y')}＝2</div>
+  <div class="eq" style="opacity:0;animation:in .4s 1s forwards">${v('y')}＝2<span class="mv">−${v('x')}</span></div>
+  <div class="eq" style="opacity:0;animation:in .5s 2.6s forwards">${v('y')}＝<b>−${v('x')}＋2</b></div>
+  <p class="fadein" style="animation-delay:3.2s">この式なら、${v('x')} に数を入れるだけで ${v('y')} がすぐ求まります。</p>`,
+  s:{}},
+ {tag:'(1) 代入のしくみ',title:'x＝−2 のとき',
+  body:`<p>${v('x')} は数を入れる<strong>箱</strong>です。${v('x')} の場所に −2 を<strong>かっこごと</strong>入れます。</p>${sub(-2)}`,
+  s:{fill:1,hi:[0],yd:3.4}},
+ {tag:'(1) 代入のしくみ',title:'x＝−1 のとき',
+  body:`<p>同じように、${v('x')} の場所に（−1）を入れます。</p>${sub(-1)}`,
+  s:{fill:2,hi:[1],yd:3.4}},
+ {tag:'(1) 代入のしくみ',title:'x＝0 のとき',
+  body:`<p>0 を入れると −0 は 0 なので、${v('y')} は 2 のままです。</p>${sub(0)}`,
+  s:{fill:3,hi:[2],yd:2.6}},
+ {tag:'(1) 代入のしくみ',title:'x＝1 のとき',
+  body:`<p>正の数もかっこをつけて入れると、まちがえにくくなります。</p>${sub(1)}`,
+  s:{fill:4,hi:[3],yd:2.6}},
+ {tag:'(1) 代入のしくみ',title:'x＝2、3、4 のとき',
+  body:`<p>同じ手順で続けます。</p>${subLine(2,0)}${subLine(3,1.3)}${subLine(4,2.6)}`,
+  s:{fill:7,hi:[4,5,6],yd:1.2,ys:1.3}},
+ {tag:'(1) 答え',title:'表ができた。きまりも見つけよう',
+  body:`<p>どの列も、${v('x')} と ${v('y')} をたすと 2 になっています。</p>
+  <div class="box">${v('x')} が 1 増えると、${v('y')} は 1 減る</div>
+  <div class="ans"><strong>答え</strong>　左から 4、3、2、1、0、−1、−2</div>`,
+  s:{fill:7}},
+ {tag:'(2) グラフをかく',title:'表の組を座標とする点をとる',
+  body:`<p>表の ${v('x')}、${v('y')} の組を、点の座標（${v('x')}座標，${v('y')}座標）として打ちます。</p>
+  <div class="calc">（−2，4）（−1，3）（0，2）（1，1）</div>
+  <div class="calc" style="animation-delay:.3s">（2，0）（3，−1）（4，−2）</div>
+  <p style="margin-top:.4em">${v('x')}座標の分だけ横へ、${v('y')}座標の分だけたてへ進んだところに打ちます。</p>`,
+  s:{fill:7,pts:7,plot:true}},
+ {tag:'(2) グラフをかく',title:'点は一直線に並んでいる',
+  body:`<p>7 つの点は、まっすぐ一列に並んでいます。</p>
+  <p>${v('x')} は整数でなくてもかまいません。たとえば</p>
+  <div class="calc">${v('x')}＝0.5 のとき ${v('y')}＝1.5</div>
+  <div class="calc" style="animation-delay:.3s">${v('x')}＝2.5 のとき ${v('y')}＝−0.5</div>
+  <p style="margin-top:.4em">うすい点のように、あいだにも点がすき間なく並び、<strong>直線</strong>になります。</p>`,
+  s:{fill:7,pts:7,extra:true}},
+ {tag:'(2) 答え',title:'点を通る直線を引く',
+  body:`<p>点を結んで、方眼の端から端まで直線を引きます。これが ${v('x')}＋${v('y')}＝2 のグラフです。</p>
+  <div class="ans"><strong>答え</strong>　右の図の赤い直線</div>
+  <p>点（−2，4）から点（4，−2）までで止めず、そのまま延ばすのがポイントです。</p>`,
+  s:{fill:7,pts:7,line:true}},
+ {tag:'(3) 傾きと切片',title:'(1)で直した式を見る',
+  body:`<p>(1)で、${v('x')}＋${v('y')}＝2 を次の形に直しました。</p>
+  <div class="eq">${v('y')}＝<b>−</b>${v('x')}＋<b>2</b></div>
+  <div class="box" style="animation-delay:.6s">一次関数 ${v('y')}＝${v('a')}${v('x')}＋${v('b')} では<br>${v('a')} が<strong>傾き</strong>、${v('b')} が<strong>切片</strong></div>
+  <p>${v('y')}＝−${v('x')}＋2 は ${v('y')}＝−1×${v('x')}＋2 のことです。</p>`,
+  s:{fill:7,pts:7,line:true}},
+ {tag:'(3) 傾き',title:'グラフで傾きを確かめる',
+  body:`<p>直線上を、右へ 1 進むと、下へ 1 進みます（${v('y')} が 1 減る）。</p>
+  <div class="calc">傾き＝（${v('y')} の増加量）÷（${v('x')} の増加量）</div>
+  <div class="calc" style="animation-delay:.5s">＝（−1）÷ 1 ＝ <b>−1</b></div>
+  <p style="margin-top:.4em">表の「${v('x')} が 1 増えると ${v('y')} は 1 減る」と同じです。傾きが負の数なので右下がりになります。</p>`,
+  s:{fill:7,pts:7,line:true,slope:true}},
+ {tag:'(3) 切片',title:'グラフで切片を確かめる',
+  body:`<p>切片は、直線が ${v('y')} 軸と交わる点の ${v('y')} 座標です。</p>
+  <div class="calc">${v('y')} 軸上では ${v('x')}＝0 だから　0＋${v('y')}＝2 → ${v('y')}＝<b>2</b></div>
+  <p style="margin-top:.6em">直線は点（0，2）で ${v('y')} 軸と交わっています。表の ${v('x')}＝0 の列とも一致します。</p>`,
+  s:{fill:7,pts:7,line:true,icpt:true,hi:[2]}},
+ {tag:'まとめ',title:'答え',
+  body:`<div class="ans" style="animation-delay:0s"><strong>(1)</strong>　${v('y')} は左から 4、3、2、1、0、−1、−2</div>
+  <div class="ans" style="animation-delay:.3s"><strong>(2)</strong>　図の赤い直線</div>
+  <div class="ans" style="animation-delay:.6s"><strong>(3)</strong>　傾き −1、切片 2</div>
+  <div class="box" style="animation-delay:.9s">グラフは直線。${v('y')}＝ の式に直すと傾きと切片がわかる。</div>`,
+  s:{fill:7,pts:7,line:true,slope:true,icpt:true}},
+];
+
+// ---- table ----
+const rowx=document.getElementById('rowx'), rowy=document.getElementById('rowy');
+const cellsX=[], cellsY=[], vals=[];
+XS.forEach((x,i)=>{
+  const tx=document.createElement('td'); tx.textContent=sgn(x); rowx.appendChild(tx); cellsX.push(tx);
+  const ty=document.createElement('td'); const sp=document.createElement('span'); sp.className='val'; sp.textContent=sgn(YS[i]);
+  ty.appendChild(sp); rowy.appendChild(ty); cellsY.push(ty); vals.push(sp);
+});
+const dx=document.createElement('td'); dx.textContent='…'; rowx.appendChild(dx);
+rowy.appendChild(document.createElement('td'));
+
+// ---- plane ----
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('plane');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const gg=el('g',{class:'g-grid'});
+for(let k=-6;k<=6;k++){el('line',{x1:X(k),y1:Y(-6),x2:X(k),y2:Y(6)},gg);el('line',{x1:X(-6),y1:Y(k),x2:X(6),y2:Y(k)},gg)}
+const ga=el('g',{class:'g-axis'});
+el('line',{x1:X(-6),y1:0,x2:X(6),y2:0},ga);el('line',{x1:0,y1:Y(-6),x2:0,y2:Y(6)},ga);
+const T=(x,y,s,c='lab')=>{const t=el('text',{x,y,class:c});t.textContent=s;return t};
+T(X(6)+6,5,'x','lab it');T(-5,Y(6)-8,'y','lab it');T(-15,16,'O');
+T(X(5)-4,16,'5');T(X(-5)-12,16,'−5');T(6,Y(5)+5,'5');T(6,Y(-5)+5,'−5');
+
+const line=el('path',{id:'gline',d:`M${X(-4)},${Y(6)} L${X(6)},${Y(-4)}`});
+const LEN=Math.hypot(10*U,10*U); line.style.strokeDasharray=LEN; line.style.strokeDashoffset=LEN;
+
+const extraPts=[-3.5,-2.5,-1.5,-0.5,0.5,1.5,2.5,3.5,4.5,-3,5].map(x=>el('circle',{cx:X(x),cy:Y(2-x),r:4,class:'pt soft'}));
+const guides=[], pts=[], labs=[];
+XS.forEach((x,i)=>{
+  const y=YS[i];
+  guides.push(el('path',{class:'guide',d:`M${X(x)},0 L${X(x)},${Y(y)} L0,${Y(y)}`}));
+});
+XS.forEach((x,i)=>{
+  const y=YS[i];
+  pts.push(el('circle',{cx:X(x),cy:Y(y),r:6,class:'pt'}));
+  const lb=T(X(x)+8,Y(y)-8,`(${sgn(x)},${sgn(y)})`,'ptlab'); labs.push(lb);
+});
+
+const slope=el('g',{class:'slope fade'});
+el('path',{d:`M${X(0)},${Y(2)} H${X(1)} V${Y(1)}`},slope);
+const st=(x,y,s)=>{const t=el('text',{x,y},slope);t.textContent=s};
+st(X(0.5)-18,Y(2)-8,'右へ1');st(X(1)+6,Y(1.5)+5,'下へ1');
+
+const icpt=el('g',{class:'icpt fade'});
+el('circle',{cx:0,cy:Y(2),r:9},icpt);el('circle',{cx:0,cy:Y(2),r:9,class:'ring'},icpt);
+const it=el('text',{x:-74,y:Y(2)-12},icpt);it.textContent='切片 2';
+
+// ---- render ----
+let cur=0, timer=null;
+const $=id=>document.getElementById(id);
+const dots=$('dots');
+STEPS.forEach(()=>dots.appendChild(document.createElement('span')));
+
+function render(fwd){
+  const S=STEPS[cur], s=S.s;
+  document.body.classList.toggle('nograph',!s.pts);
+  $('tag').textContent=S.tag; $('title').textContent=S.title; $('body').innerHTML=S.body;
+  const prevFill=fwd?(STEPS[cur-1]?.s.fill||0):(s.fill||0);
+  vals.forEach((sp,i)=>{
+    const on=i<(s.fill||0);
+    sp.style.transitionDelay=(fwd&&on&&i>=prevFill)?((i-prevFill)*(s.ys||0.6)+(s.yd||0.4))+'s':'0s';
+    sp.classList.toggle('on',on);
+  });
+  cellsY.forEach((c,i)=>{c.classList.toggle('hi',(s.hi||[]).includes(i));cellsX[i].classList.toggle('hi',(s.hi||[]).includes(i))});
+  const prevPts=fwd?(STEPS[cur-1]?.s.pts||0):(s.pts||0);
+  pts.forEach((p,i)=>{
+    const on=i<(s.pts||0), d=(fwd&&on&&i>=prevPts)?(i-prevPts)*0.55+0.3:0;
+    p.style.transitionDelay=d+'s'; labs[i].style.transitionDelay=d+'s';
+    p.classList.toggle('on',on); labs[i].classList.toggle('on',on&&!!s.plot);
+    guides[i].classList.remove('flash');
+    if(s.plot&&fwd&&i>=prevPts){void guides[i].getBBox();guides[i].style.animationDelay=(d-0.3)+'s';requestAnimationFrame(()=>guides[i].classList.add('flash'))}
+  });
+  extraPts.forEach((p,i)=>{p.style.transitionDelay=(s.extra&&fwd)?(0.8+i*0.15)+'s':'0s';p.classList.toggle('on',!!s.extra)});
+  line.style.transitionDuration=fwd?'1.4s':'0s';
+  line.style.strokeDashoffset=s.line?0:LEN;
+  slope.classList.toggle('on',!!s.slope); icpt.classList.toggle('on',!!s.icpt);
+  [...dots.children].forEach((d,i)=>d.classList.toggle('done',i<=cur));
+  $('counter').textContent=`${cur+1} / ${STEPS.length}`;
+  $('prev').disabled=cur===0; $('next').disabled=cur===STEPS.length-1;
+}
+function go(n,fwd){cur=Math.max(0,Math.min(STEPS.length-1,n));render(fwd)}
+function stop(){clearInterval(timer);timer=null;$('auto').textContent='自動'}
+$('next').onclick=()=>{stop();go(cur+1,true)};
+$('prev').onclick=()=>{stop();go(cur-1,false)};
+$('reset').onclick=()=>{stop();go(0,false)};
+$('auto').onclick=()=>{
+  if(timer){stop();return}
+  if(cur===STEPS.length-1)go(0,false);
+  $('auto').textContent='停止';
+  timer=setInterval(()=>{if(cur>=STEPS.length-1){stop();return}go(cur+1,true)},5000);
+};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()});
+render(false);
+</script>
+<script>/* pace3 */(function(){
+const SEL='#body';let groups=[],ask=null,q=0,rel=new WeakSet(),nextWasDis=false;
+const C=()=>document.querySelector(SEL);
+const isAuto=()=>{const a=document.getElementById('auto')||document.getElementById('play');return !!a&&/停止/.test(a.textContent);};
+const dl=a=>{const t=a.effect.getTiming();return (+t.delay||0)/1000;};
+function clearAsk(){if(ask){ask.remove();ask=null;}}
+function compute(){q=0;const c=C();if(!c)return;
+  groups.forEach(G=>G.g.forEach(a=>{try{a.play();}catch(e){}}));groups=[];clearAsk();if(isAuto())return;
+  const an=document.getAnimations().filter(a=>a.effect&&a.effect.target&&!rel.has(a)&&a.playState!=='finished'&&(a.currentTime||0)<dl(a)*1000);
+  const txt=an.filter(a=>c.contains(a.effect.target)&&dl(a)>=0.5);
+  const cps=[...new Set(txt.map(a=>Math.round(dl(a)*10)/10))].sort((x,y)=>x-y);
+  const m=[];cps.forEach(v=>{if(!m.length||v-m[m.length-1]>0.35)m.push(v);});
+  an.forEach(a=>{if(dl(a)<(m[0]||1e9)-0.05)rel.add(a);});
+  if(!m.length)return;
+  m.forEach((v,i)=>{const hi=i+1<m.length?m[i+1]-0.05:1e9;groups.push({c:v,g:an.filter(a=>dl(a)>=v-0.05&&dl(a)<hi)});});
+  groups.forEach(G=>G.g.forEach(a=>{a.pause();a.currentTime=0;}));
+  placeAsk();
+  const nb=document.getElementById('next');nextWasDis=nb.disabled;nb.disabled=false;}
+function placeAsk(){clearAsk();if(!groups.length)return;const c=C();ask=document.createElement('div');ask.className='askq';ask.textContent='次はどうなる？';
+  let tg=null;for(const a of groups[0].g){const t=a.effect.target;if(c.contains(t)){let n=t;while(n.parentNode&&n.parentNode!==c)n=n.parentNode;if(n.parentNode===c&&(!tg||(tg.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_PRECEDING)))tg=n;}}
+  if(tg)c.insertBefore(ask,tg);else c.appendChild(ask);}
+function reveal(){const G=groups.shift();G.g.forEach(a=>{rel.add(a);try{a.currentTime=G.c*1000;a.play();}catch(e){}});
+  if(!groups.length){clearAsk();document.getElementById('next').disabled=nextWasDis;}else placeAsk();}
+function sch(){if(!q)q=requestAnimationFrame(()=>requestAnimationFrame(compute));}
+new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n!==ask&&n.nodeType===1)))sch();}).observe(document.body,{subtree:true,childList:true});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t)return;
+  if(t.id==='next'&&groups.length){e.stopPropagation();e.preventDefault();reveal();return;}
+  if((t.id==='auto'||t.id==='play')&&groups.length){while(groups.length)reveal();}},true);
+sch();})();</script>
+<script>/* fit-page */(function(){var q=0;function run(){q=0;var w=document.querySelector('.wrap')||document.body;w.style.zoom='';var s=1,d=document.documentElement;while(d.scrollHeight>innerHeight+1&&s>0.6){s-=0.03;w.style.zoom=s;}}
+function sch(){if(!q)q=requestAnimationFrame(run);}new MutationObserver(sch).observe(document.body,{subtree:true,childList:true,characterData:true});addEventListener('resize',sch);sch();})();</script>
+
+
+
+
+<style>/* fixbar */
+.fixbar{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;margin:0!important;z-index:60!important;display:flex!important;flex-wrap:nowrap!important;justify-content:flex-end!important;align-items:stretch!important;gap:8px!important;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))!important;background:var(--fixbar-bg,#fff)!important;border:0!important;border-top:1px solid rgba(128,128,128,.28)!important;border-radius:0!important;box-shadow:none!important;box-sizing:border-box!important;width:auto!important;max-width:none!important;height:auto!important;transform:none!important;zoom:1!important;order:0!important}
+.fixbar>button{flex:1 1 0!important;max-width:150px!important;min-width:0!important;margin:0!important;white-space:nowrap!important}
+.fixbar>:not(button){display:none!important}
+.fixbar>button:disabled{opacity:.4!important}
+body.has-fixbar{box-sizing:border-box!important;padding-bottom:var(--fixbar-h,64px)!important}
+</style>
+<script>/* fixbar */(function(){
+function bg(){var b=getComputedStyle(document.body).backgroundColor;if(!b||b==='rgba(0, 0, 0, 0)'||b==='transparent')b=getComputedStyle(document.documentElement).backgroundColor;if(!b||b==='rgba(0, 0, 0, 0)')b='#fff';return b;}
+function setup(){var nx=document.getElementById('next')||[].find.call(document.querySelectorAll('button'),function(b){return b.textContent.trim()==='次へ';});if(!nx)return;var row=nx.parentElement;
+ if(row.parentElement!==document.body){var P=['background-color','background-image','color','border-top','border-right','border-bottom','border-left','border-radius','font-family','font-size','font-weight','padding-top','padding-bottom','padding-left','padding-right','line-height','box-shadow','cursor'];
+  [].forEach.call(row.querySelectorAll('button'),function(b){var w=b.disabled;b.disabled=false;var cs=getComputedStyle(b);P.forEach(function(p){b.style.setProperty(p,cs.getPropertyValue(p));});b.disabled=w;});
+  document.body.appendChild(row);}
+ row.classList.add('fixbar');document.body.classList.add('has-fixbar');
+ function upd(){document.documentElement.style.setProperty('--fixbar-bg',bg());document.documentElement.style.setProperty('--fixbar-h',row.offsetHeight+'px');}
+ upd();addEventListener('resize',upd);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',upd);}catch(e){}
+ if(window.ResizeObserver)new ResizeObserver(upd).observe(row);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();})();</script>
+</body></html>

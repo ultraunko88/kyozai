@@ -1,0 +1,637 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!-- stepper: 説明文が切り替わる所でアニメを止め「次へ」で進める＋止める／戻る／最初にもどる -->
+<script>
+(() => {
+  const RN = performance.now.bind(performance), rRAF = window.requestAnimationFrame.bind(window);
+  const rST = window.setTimeout.bind(window), rCT = window.clearTimeout.bind(window);
+  let off = 0, warp = 0, pausedAt = null, seq = 1e7, fast = false;
+  const vnow = () => (pausedAt === null ? RN() : pausedAt) - off + warp;
+  performance.now = vnow;
+  // 早送り中（「戻る」で途中まで再現するとき）は、描画の1コマを待たずに次々と進める（1コマ＝50ms）
+  const rCAF = window.cancelAnimationFrame.bind(window), fq = new Map(), mc = new MessageChannel();
+  let fqOn = false;
+  const flush = () => {
+    fqOn = false;
+    const list = [...fq.values()]; fq.clear();
+    if(fast && pausedAt === null){ warp += 50; const t = vnow(); list.forEach(cb => cb(t)); }
+    else list.forEach(cb => rRAF(() => cb(vnow())));
+  };
+  mc.port1.onmessage = flush;
+  window.requestAnimationFrame = cb => {
+    if(fast){ const id = ++seq; fq.set(id, cb); if(!fqOn){ fqOn = true; mc.port2.postMessage(0); } return id; }
+    return rRAF(() => cb(vnow()));
+  };
+  window.cancelAnimationFrame = id => { if(fq.has(id)) fq.delete(id); else rCAF(id); };
+  const timers = new Map();
+  window.setTimeout = (fn, ms, ...a) => {
+    const id = ++seq, t = {h:null, due: vnow() + (+ms || 0)};
+    t.arm = () => {
+      if(pausedAt !== null){ t.h = null; return; }
+      t.h = rST(() => {
+        t.h = null;
+        if(pausedAt !== null) return t.arm();
+        if(vnow() < t.due - 1){
+          if(!fast) return t.arm();
+          let min = Infinity; timers.forEach(o => { if(o.due < min) min = o.due; });
+          if(t.due > min + 0.5) return t.arm();
+          warp += t.due - vnow();
+        }
+        timers.delete(id);
+        typeof fn === 'function' ? fn(...a) : (0, eval)(fn);
+      }, fast ? 0 : Math.max(0, t.due - vnow()));
+    };
+    timers.set(id, t); t.arm(); return id;
+  };
+  window.clearTimeout = id => { const t = timers.get(id); if(t){ if(t.h) rCT(t.h); timers.delete(id); } else rCT(id); };
+  const rearm = () => timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } t.arm(); });
+  const anims = () => document.getAnimations ? document.getAnimations() : [];
+  const why = new Set();
+  function hold(k){ why.add(k); if(pausedAt !== null) return; pausedAt = RN();
+    timers.forEach(t => { if(t.h){ rCT(t.h); t.h = null; } }); anims().forEach(a => { try{ a.pause(); }catch(e){} }); }
+  function release(k){ why.delete(k); if(why.size || pausedAt === null) return;
+    off += RN() - pausedAt; pausedAt = null; timers.forEach(t => t.arm());
+    anims().forEach(a => { try{ if(a.playState === 'paused') a.play(); }catch(e){} }); }
+  addEventListener('DOMContentLoaded', () => {
+    const $ = id => document.getElementById(id);
+    const capEl = $('capT') || $('cap') || document.querySelector('.cap');
+    const playBtn = $('play') || $('replay');
+    let next = $('next'), ownNext = false;
+    if(!capEl || !playBtn) return;
+    const st = document.createElement('style');
+    st.textContent = '#play,#replay,#bk,#pz,#gnext{flex:none;padding-left:10px!important;padding-right:10px!important;white-space:nowrap}#bk:disabled{opacity:.4}#gnext[hidden]{display:none!important}.gated{animation:gp 1.2s ease-in-out infinite}@keyframes gp{50%{opacity:.75}}@media (prefers-reduced-motion:reduce){.gated{animation:none}}@media (max-width:480px){#play,#replay,#bk,#pz{padding-left:7px!important;padding-right:7px!important;font-size:13px!important}#next,#gnext{font-size:13px!important;padding-left:6px!important;padding-right:6px!important;letter-spacing:0!important}}';
+    document.head.appendChild(st);
+    playBtn.textContent = '最初にもどる';
+    const bk = document.createElement('button'); bk.id = 'bk'; bk.type = 'button'; bk.textContent = '戻る'; playBtn.after(bk);
+    const pz = document.createElement('button'); pz.id = 'pz'; pz.type = 'button'; bk.after(pz);
+    if(!next){ next = document.createElement('button'); next.id = 'gnext'; next.type = 'button'; next.className = 'primary'; next.hidden = true; next.textContent = '次へ ▶'; pz.after(next); ownNext = true; }
+    let userPause = false;
+    const showPz = () => { pz.textContent = userPause ? '▶ 再開' : '⏸ 止める'; pz.setAttribute('aria-pressed', userPause); };
+    showPz();
+    const unpause = () => { if(userPause){ userPause = false; release('user'); showPz(); } };
+    pz.addEventListener('click', () => { userPause = !userPause; userPause ? hold('user') : release('user'); showPz(); });
+
+    // この問題を開いてからの「進んだ操作」の記録（'gate'＝説明のつづき、それ以外＝押したボタン）
+    let log = [];
+    const updBk = () => { bk.disabled = !log.length; };
+    const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+    const curTab = () => tabs().findIndex(b => b.getAttribute('aria-selected') === 'true');
+    const locOf = el => {
+      const sel = el.id ? '#' + el.id : el.dataset && el.dataset.s != null ? `[data-s="${el.dataset.s}"]`
+        : el.classList.contains('node') ? '.node' : el.tagName.toLowerCase();
+      return {sel, i: [...document.querySelectorAll(sel)].indexOf(el)};
+    };
+    const hit = el => el && el.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window}));
+
+    let shownHTML = capEl.innerHTML, shownTxt = capEl.textContent.trim(), pend = null, savedLabel = '', userAct = false;
+    const GL = '次へ ▶（つづき）';
+    const obs = new MutationObserver(() => {
+      const txt = capEl.textContent.trim();
+      if(txt === shownTxt) return;
+      if(userAct || !shownTxt || !txt || txt.startsWith(shownTxt)){ shownHTML = capEl.innerHTML; shownTxt = txt; return; }
+      pend = {html:capEl.innerHTML, txt};
+      capEl.innerHTML = shownHTML; obs.takeRecords();
+      hold('gate');
+      if(ownNext) next.hidden = false;
+      else if(next.textContent !== GL){ savedLabel = next.textContent; next.textContent = GL; }
+      next.classList.add('gated');
+      if(rq) pump();
+    });
+    obs.observe(capEl, {childList:true, subtree:true, characterData:true});
+    function endGate(show){
+      if(!pend) return;
+      if(show){ capEl.innerHTML = pend.html; shownHTML = pend.html; shownTxt = pend.txt; obs.takeRecords(); log.push('gate'); updBk(); }
+      pend = null; next.classList.remove('gated');
+      if(ownNext) next.hidden = true; else if(next.textContent === GL) next.textContent = savedLabel;
+      release('gate');
+    }
+    const ctl = e => e.target.closest && e.target.closest('button,input,select,[role="button"],[role="tab"],.node');
+    document.addEventListener('click', e => {
+      const c = ctl(e); if(!c || c === pz || c === bk) return;
+      if(c === next && pend){ e.preventDefault(); e.stopImmediatePropagation(); unpause(); endGate(true); return; }
+      if(c === playBtn){
+        // 「最初にもどる」＝いま開いている問題を最初から（問題を開いた直後の状態へ）
+        const t = tabs()[curTab()];
+        if(t){ e.preventDefault(); e.stopImmediatePropagation(); hit(t); return; }
+      }
+      endGate(false); unpause();
+      userAct = true; rST(() => { userAct = false; }, 0);
+      if(c.getAttribute('role') === 'tab'){ log = []; updBk(); return; }
+      if(c.matches('input,select')) return;
+      const before = curTab();
+      log.push(locOf(c)); updBk();
+      rST(() => { if(curTab() !== before){ log = []; updBk(); } }, 0);
+    }, true);
+    ['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => {
+      if(e.target === pz || e.target === bk) return;
+      if(t === 'input'){ endGate(false); unpause(); }
+      userAct = true; rST(() => { userAct = false; }, 0);
+    }, true));
+
+    // 「戻る」＝この問題を最初からやり直し、1つ前の所まで早送りで再現する
+    let rq = null, guard = 0;
+    function finish(){
+      rq = null; rCT(guard);
+      if(fast){ fast = false; rearm(); }
+    }
+    function pump(){
+      while(rq && rq.length){
+        const a = rq[0];
+        if(a === 'gate'){ if(!pend) return; rq.shift(); endGate(true); continue; }
+        rq.shift();
+        const el = document.querySelectorAll(a.sel)[a.i];
+        if(!el){ finish(); return; }
+        hit(el);
+      }
+      finish();
+    }
+    bk.addEventListener('click', () => {
+      if(!log.length || rq) return;
+      const want = log.slice(0, -1), t = tabs()[curTab()];
+      unpause();
+      if(!t) return;
+      hit(t);                       // 問題の最初へ（ここで記録は空になる）
+      if(!want.length){ updBk(); return; }
+      rq = want; fast = true; rearm();
+      guard = rST(finish, 8000);    // 念のため：再現できなければ早送りをやめる
+      pump();
+    });
+    updBk();
+  });
+})();
+</script>
+<title>中3 p34 問3 熱の伝わり方〔エネルギー〕</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#eef3f6; --card:#ffffff; --ink:#17232d; --sub:#5a6b78; --line:#cdd8e0;
+  --btn:#17232d; --btnInk:#ffffff; --soft:#e3ebf0; --hl:#fff1c9;
+  --paper:#fbfaf4; --paperE:#cfc9b4; --tack:#c94a3a; --spring:#5f6b74; --scale:#f1e7c8; --scaleE:#a8975f;
+  --fa:#8a4fc4; --fb:#1d6fc0; --f:#d2453b; --fs:#2f8a5a; --area:#e08a1e; --ok:#2f8a5a; --grav:#d2453b;
+  --font:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --paper:#1e2a32; --paperE:#3d4c57; --tack:#ff7a68; --spring:#a9b7c1; --scale:#5d5440; --scaleE:#9c8f6a;
+  --fa:#c08cff; --fb:#5fb0ff; --f:#ff6b5f; --fs:#4fcf8c; --area:#f2a54a; --ok:#4fcf8c; --grav:#ff6b5f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10181e; --card:#18232b; --ink:#e6eef3; --sub:#97a9b6; --line:#2c3b46;
+  --btn:#e6eef3; --btnInk:#10181e; --soft:#22313b; --hl:#4a3f1c;
+  --paper:#1e2a32; --paperE:#3d4c57; --tack:#ff7a68; --spring:#a9b7c1; --scale:#5d5440; --scaleE:#9c8f6a;
+  --fa:#c08cff; --fb:#5fb0ff; --f:#ff6b5f; --fs:#4fcf8c; --area:#f2a54a; --ok:#4fcf8c; --grav:#ff6b5f; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);margin:0}
+body{color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.5;
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+button{font-family:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;padding:5px 10px;font-weight:500}
+button:focus-visible{outline:2px solid var(--fb);outline-offset:2px}
+.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:700}
+sub{font-size:.7em;vertical-align:-.2em;line-height:0}
+.prob{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14.5px;line-height:1.55}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cap{background:var(--hl);padding:5px 10px;font-size:13px;font-weight:700;height:48px;overflow:hidden;display:flex;align-items:center;line-height:1.4}
+svg{display:block;width:100%;height:auto}
+.tabs{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+.tabs button{padding:4px 0;font-size:13.5px}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+.tabs button.done:not([aria-selected="true"])::after{content:"✓";font-size:10px;color:var(--ok);margin-left:1px}
+.ans{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:5px}
+.q{margin:0;font-size:14.5px;line-height:1.6}
+.q .no{font-weight:700;margin-right:4px}
+.q .blank{background:var(--hl);border-radius:4px;padding:0 2px;font-weight:700;color:var(--grav)}
+.q u{text-decoration:none;border-bottom:1.5px solid var(--ok);font-weight:700}
+.reveal{display:flex;flex-direction:column;gap:2px}
+.reveal.wait{color:var(--sub);font-size:13px}
+.a{font-weight:700;font-size:15.5px}
+.a::before{content:"答え";font-size:11px;color:#fff;background:var(--grav);border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:2px;font-weight:700}
+.why{color:var(--sub);font-size:13px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.bar div{max-width:520px;margin:0 auto;display:flex;gap:8px}
+.bar button{padding:9px 0;font-size:14.5px}
+#play{flex:1}
+#next{flex:2}
+.tabs{grid-template-columns:repeat(4,1fr)}
+.tabs button{font-size:13.5px}
+.q small{font-size:13px;color:var(--sub);display:block}
+:root{--hot:#e0452f;--cool:#2f7fd6;--butter:#f3d36b;--butterE:#b8962c;--metal:#8d989f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--hot:#ff6a52;--cool:#5aa6ff;--butter:#e8c95a;--butterE:#9c7e22;--metal:#7d8a92}}
+:root[data-theme="dark"]{--hot:#ff6a52;--cool:#5aa6ff;--butter:#e8c95a;--butterE:#9c7e22;--metal:#7d8a92}
+</style>
+
+<div class="wrap">
+  <div class="prob">バターをのせたフライパンの中央をガスバーナーで加熱して、フライパンのあたたまり方を調べた。バター①は中央に近く、②は中央から遠い。</div>
+  <div class="stage">
+    <div class="cap" id="cap" aria-live="polite"></div>
+    <svg id="svg" viewBox="0 0 360 230" role="img" aria-label="フライパンの熱の伝わり方、水の対流、熱の放射のようす"></svg>
+  </div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ans">
+    <p class="q" id="q"></p>
+    <div id="rv"></div>
+  </div>
+</div>
+<div class="bar"><div>
+  <button id="play">▶ もう一度</button>
+  <button id="next" class="primary"></button>
+</div></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const svg = $('svg');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const T = (x, y, s, o = '') => `<text x="${x}" y="${y}" ${o}>${s}</text>`;
+const sz = (n, c = 'var(--ink)', b = '') => `font-size="${n}" fill="${c}" ${b ? 'font-weight="700"' : ''}`;
+const halo = 'stroke="var(--card)" stroke-width="3.5" paint-order="stroke"';
+const END = 'text-anchor="end"', MID = 'text-anchor="middle"';
+const R2 = (x, y, w, h, f, s = 'none', o = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="${s}" ${o}/>`;
+function arrow(x1, y1, x2, y2, col, w = 3){
+  const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+  if(L < 2) return '';
+  const hl = Math.min(9, L * .6);
+  const p1 = [x2 - hl * Math.cos(a - .42), y2 - hl * Math.sin(a - .42)];
+  const p2 = [x2 - hl * Math.cos(a + .42), y2 - hl * Math.sin(a + .42)];
+  const ex = x2 - hl * .7 * Math.cos(a), ey = y2 - hl * .7 * Math.sin(a);
+  return `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>` +
+         `<polygon points="${x2},${y2} ${p1} ${p2}" fill="${col}"/>`;
+}
+let tab = 0, token = 0, skip = false, S = null, BD = [];
+const shown = new Set();
+const cap = t => { $('cap').innerHTML = `<span>${t}</span>`; };
+const wait = (ms, tk) => new Promise((res, rej) => {
+  if(skip || reduce) return tk === token ? res() : rej(0);
+  setTimeout(() => tk === token ? res() : rej(0), ms);
+});
+function tw(to, ms, tk, ease){
+  const from = {}; for(const k in to) from[k] = S[k];
+  return new Promise((res, rej) => {
+    if(tk !== token) return rej(0);
+    if(skip || reduce){ Object.assign(S, to); return res(); }
+    const t0 = performance.now();
+    const step = t => {
+      if(tk !== token) return rej(0);
+      const p = Math.min(1, (t - t0) / ms),
+            e = ease === 'lin' ? p : ease === 'in' ? p * p : ease === 'out' ? 1 - (1 - p) * (1 - p) : p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      for(const k in to) S[k] = from[k] + (to[k] - from[k]) * e;
+      if(p < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+function base(o = {}){
+  S = Object.assign({bd:0, b1:0, b2:0, b3:0, b4:0, b5:0, b6:0, ans:0}, typeof DEF === 'function' ? DEF() : {}, o);
+  BD = [];
+}
+async function lines(n, tk, gap = 1100){
+  for(let i = 1; i <= n; i++){ await tw({['b' + i]:1}, 450, tk); await wait(gap, tk); }
+}
+// 黒板：BD = [{x,y,t,s,c,a(anchor)}], BDBOX = [x,y,w,h]
+let BDBOX = null;
+function board(){
+  if(!(S.bd > 0)) return '';
+  let h = `<g opacity="${S.bd}">`;
+  if(BDBOX) h += `<rect x="${BDBOX[0]}" y="${BDBOX[1]}" width="${BDBOX[2]}" height="${BDBOX[3]}" rx="8" fill="var(--card)" stroke="var(--line)" stroke-width="1.2"/>`;
+  BD.forEach((L, i) => {
+    const op = S['b' + (i + 1)]; if(!op) return;
+    const t = typeof L.t === 'function' ? L.t() : L.t;
+    h += `<g opacity="${op}">` + (L.box ? `<rect x="${L.bx ?? 20}" y="${L.y - 18}" width="${L.bw ?? 320}" height="26" rx="6" fill="var(--soft)"/>` : '') +
+      T(L.x ?? 30, L.y, t, sz(L.s || 13.5, L.c || 'var(--ink)', 1) + (L.a ? ' ' + L.a : '')) + '</g>';
+  });
+  return h + '</g>';
+}
+const BL = s => `<span class="blank">（ ${s} ）</span>`;
+const ANS = (v, q = '？') => S.ans > .5 ? `<tspan fill="var(--grav)">${v}</tspan>` : q;
+const DEF = () => ({md:'pan', hr:0, fl:0, ha:0, tk:0, bl:0, cv:0, rd:0, wm:0, tag:0, lb:0});
+const CX = 180, B1 = 214, B2 = 292;
+function flame(x, y, s = 1){
+  if(!(S.fl > 0)) return '';
+  const f = 1 + .12 * Math.sin(S.tk * 30), h = 34 * s * f;
+  return `<g opacity="${S.fl}"><path d="M${x - 9 * s} ${y} Q${x - 10 * s} ${y - h * .5} ${x} ${y - h} Q${x + 10 * s} ${y - h * .5} ${x + 9 * s} ${y}Z" fill="#ff9a3c"/>` +
+    `<path d="M${x - 5 * s} ${y} Q${x - 5 * s} ${y - h * .3} ${x} ${y - h * .6} Q${x + 5 * s} ${y - h * .3} ${x + 5 * s} ${y}Z" fill="#4d8dff"/></g>`;
+}
+const heatAt = x => Math.max(0, Math.min(1, (S.hr * 175 - Math.abs(x - CX)) / 40));
+function butter(x, n){
+  const m = heatAt(x), hgt = 16 * (1 - m) + 3, w = 18 + 22 * m;
+  return `<rect x="${x - w / 2}" y="${118 - hgt}" width="${w}" height="${hgt}" rx="${2 + 2 * m}" fill="var(--butter)" stroke="var(--butterE)"/>` +
+    T(x, 88, n, sz(14, 'var(--ink)', 1) + ' ' + MID) + (m > .95 ? T(x, 74, 'とけた', sz(11, 'var(--hot)', 1) + ' ' + MID) : '');
+}
+function pan(){
+  let h = '';
+  // 取っ手と側面
+  h += `<rect x="0" y="96" width="44" height="9" rx="3" fill="var(--ink)"/>` +
+    `<path d="M44 92 L60 118 M316 92 L300 118" stroke="var(--metal)" stroke-width="6" stroke-linecap="round"/>`;
+  for(let x = 58; x < 302; x += 4){
+    const t = heatAt(x + 2);
+    h += `<rect x="${x}" y="118" width="4.4" height="10" fill="${t > .02 ? 'var(--hot)' : 'var(--metal)'}" opacity="${t > .02 ? .35 + .65 * t : 1}"/>`;
+  }
+  h += butter(B1, '①') + butter(B2, '②');
+  h += `<rect x="${CX - 16}" y="182" width="32" height="30" rx="3" fill="var(--soft)" stroke="var(--line)"/>` + T(CX, 226, 'ガスバーナー', sz(11, 'var(--sub)') + ' ' + MID);
+  h += flame(CX, 180, 1.4);
+  if(S.ha > 0){
+    const o = S.ha, r = 40 + 95 * ((S.tk * .6) % 1);
+    h += `<g opacity="${o}">` + arrow(CX + 14, 146, CX + 120, 146, 'var(--hot)', 3) + arrow(CX - 14, 146, CX - 120, 146, 'var(--hot)', 3) +
+      T(CX + 70, 162, '熱が伝わる', sz(12, 'var(--hot)', 1) + ' ' + MID + ' ' + halo) + '</g>';
+  }
+  return h;
+}
+function loopPt(p, x0, y0, w, hh){
+  // 四角いループ：中央を上がり、上を外へ、側面を下がり、底を中央へ
+  const P = [[x0, y0 + hh], [x0, y0], [x0 + w, y0], [x0 + w, y0 + hh]];
+  const segs = [], tot = 2 * (Math.abs(w) + hh);
+  let q = (p % 1) * tot;
+  for(let i = 0; i < 4; i++){
+    const a = P[i], b = P[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if(q <= L){ const t = q / L; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, i]; }
+    q -= L;
+  }
+  return [x0, y0, 0];
+}
+function water(){
+  let h = `<path d="M110 40 V200 H250 V40" fill="none" stroke="var(--ink)" stroke-width="2"/>` +
+    `<rect x="111" y="56" width="138" height="143" fill="var(--cool)" opacity=".15"/>` + T(262, 60, '水', sz(12, 'var(--cool)', 1));
+  h += `<rect x="${CX - 16}" y="206" width="32" height="6" fill="var(--soft)"/>` + flame(CX, 206, .7);
+  if(S.cv > 0){
+    for(const s of [1, -1]){
+      for(let k = 0; k < 7; k++){
+        const [x, y, seg] = loopPt(S.tk * .25 + k / 7, CX + s * 8, 72, s * 52, 112);
+        h += `<circle cx="${x}" cy="${y}" r="4" fill="${seg === 0 ? 'var(--hot)' : seg === 2 ? 'var(--cool)' : 'var(--fa)'}" opacity="${S.cv}"/>`;
+      }
+    }
+    h += `<g opacity="${S.cv * .5}">` + arrow(CX + 8, 180, CX + 8, 80, 'var(--hot)', 2) + arrow(CX - 8, 180, CX - 8, 80, 'var(--hot)', 2) +
+      arrow(CX + 14, 72, CX + 54, 72, 'var(--fa)', 2) + arrow(CX - 14, 72, CX - 54, 72, 'var(--fa)', 2) +
+      arrow(CX + 60, 76, CX + 60, 178, 'var(--cool)', 2) + arrow(CX - 60, 76, CX - 60, 178, 'var(--cool)', 2) + '</g>';
+    h += `<g opacity="${S.cv}">` + T(CX, 50, 'あたたまった水が上へ', sz(11.5, 'var(--hot)', 1) + ' ' + MID + ' ' + halo) +
+      T(300, 150, '冷たい水が', sz(11.5, 'var(--cool)', 1) + ' ' + MID) + T(300, 165, '下へ', sz(11.5, 'var(--cool)', 1) + ' ' + MID) + '</g>';
+  }
+  return h;
+}
+function waves(x1, x2, y, o){
+  let h = '';
+  for(let k = 0; k < 3; k++){
+    const off = ((S.tk * 60 + k * 50) % 150);
+    let d = `M${x1 + off} ${y + (k - 1) * 22}`;
+    for(let x = 0; x <= 40; x += 4) d += ` L${x1 + off + x} ${y + (k - 1) * 22 + 5 * Math.sin(x / 4)}`;
+    if(x1 + off + 40 < x2) h += `<path d="${d}" fill="none" stroke="var(--hot)" stroke-width="2.4" opacity="${o}"/>`;
+  }
+  return h;
+}
+function person(x, y, warm){
+  return `<circle cx="${x}" cy="${y - 52}" r="14" fill="${warm > .5 ? '#f6a58f' : 'var(--soft)'}" stroke="var(--ink)" stroke-width="1.3"/>` +
+    `<path d="M${x} ${y - 38} V${y - 8} M${x - 18} ${y - 28} L${x} ${y - 32} L${x + 16} ${y - 26} M${x} ${y - 8} L${x - 12} ${y + 14} M${x} ${y - 8} L${x + 12} ${y + 14}" stroke="var(--ink)" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+}
+function radScene(){
+  let h = `<rect x="30" y="80" width="56" height="90" rx="6" fill="var(--soft)" stroke="var(--ink)" stroke-width="1.4"/>` +
+    `<rect x="40" y="92" width="36" height="66" rx="3" fill="var(--hot)" opacity="${.3 + .6 * S.rd}"/>` + T(58, 188, S.md === 'stove' ? '反射式ストーブ' : '熱源', sz(11.5, 'var(--sub)', 1) + ' ' + MID);
+  if(S.md === 'stove') h += `<path d="M34 86 Q20 125 34 164" fill="none" stroke="var(--metal)" stroke-width="4"/>`;
+  h += waves(92, 250, 125, S.rd);
+  h += person(290, 160, S.wm);
+  if(S.wm > 0) h += `<g opacity="${S.wm}">` + T(290, 82, 'あたたかい！', sz(12, 'var(--hot)', 1) + ' ' + MID + ' ' + halo) + '</g>';
+  if(S.lb > 0) h += `<g opacity="${S.lb}">` + T(170, 210, '間の空気をあたためなくても、光（赤外線）が当たると熱くなる', sz(11, 'var(--sub)', 1) + ' ' + MID) + '</g>';
+  return h;
+}
+function fanScene(){
+  let h = `<rect x="14" y="20" width="332" height="196" rx="4" fill="none" stroke="var(--line)" stroke-width="2"/>` + T(340, 36, '部屋', sz(11, 'var(--sub)') + ' ' + END);
+  h += `<rect x="24" y="150" width="58" height="62" rx="5" fill="var(--soft)" stroke="var(--ink)" stroke-width="1.4"/>` +
+    `<rect x="70" y="170" width="10" height="26" fill="var(--hot)" opacity=".7"/>` + T(53, 145, 'ファンヒーター', sz(11, 'var(--sub)', 1) + ' ' + MID);
+  if(S.cv > 0){
+    for(let k = 0; k < 12; k++){
+      const p = (S.tk * .18 + k / 12) % 1;
+      // 床を右へ→右の壁を上へ…ではなく：出口から右へ、上がって、天井を左へ、左側で下がる
+      const L = [[86, 186], [250, 186], [250, 46], [110, 46], [110, 140]];
+      let tot = 0; const seg = [];
+      for(let i = 0; i < 4; i++){ const l = Math.hypot(L[i + 1][0] - L[i][0], L[i + 1][1] - L[i][1]); seg.push(l); tot += l; }
+      let q = p * tot, i = 0; while(q > seg[i] && i < 3){ q -= seg[i]; i++; }
+      const t = q / seg[i], x = L[i][0] + (L[i + 1][0] - L[i][0]) * t, y = L[i][1] + (L[i + 1][1] - L[i][1]) * t;
+      h += `<circle cx="${x}" cy="${y}" r="4.5" fill="${i < 2 ? 'var(--hot)' : 'var(--cool)'}" opacity="${S.cv}"/>`;
+    }
+    h += `<g opacity="${S.cv}">` + T(170, 206, 'あたたかい空気をふき出す', sz(11.5, 'var(--hot)', 1) + ' ' + MID) +
+      T(270, 110, '上へ', sz(11.5, 'var(--hot)', 1)) + T(180, 66, '冷えて下へ', sz(11.5, 'var(--cool)', 1) + ' ' + MID) + '</g>';
+  }
+  return h;
+}
+function kairoScene(){
+  let h = `<path d="M90 150 Q90 110 140 104 L250 104 Q280 106 280 124 L280 160 Q280 176 250 176 L120 176 Q90 176 90 150Z" fill="#f6c7a8" stroke="var(--ink)" stroke-width="1.4"/>` +
+    T(300, 118, '手', sz(13, 'var(--ink)', 1));
+  h += `<rect x="140" y="${84 + 20 * (1 - S.bl)}" width="90" height="22" rx="4" fill="var(--hot)" opacity=".85"/>` + T(185, 79 + 20 * (1 - S.bl), 'かいろ', sz(12.5, 'var(--hot)', 1) + ' ' + MID);
+  if(S.ha > 0) h += `<g opacity="${S.ha}">` + arrow(165, 102, 165, 130, 'var(--hot)', 3) + arrow(205, 102, 205, 130, 'var(--hot)', 3) +
+    T(185, 200, 'ふれている所から直接熱が伝わる', sz(12, 'var(--hot)', 1) + ' ' + MID) + '</g>';
+  return h;
+}
+function scene(){
+  let h = `<rect x="0" y="0" width="360" height="230" fill="var(--card)"/>`;
+  h += S.md === 'pan' ? pan() : S.md === 'water' ? water() : S.md === 'fan' ? fanScene() : S.md === 'kairo' ? kairoScene() : radScene();
+  if(S.tag > 0) h += `<g opacity="${S.tag}"><rect x="96" y="6" width="168" height="26" rx="13" fill="var(--hl)" stroke="var(--grav)"/>` +
+    T(180, 24, ANS(TAG, '？'), sz(14, 'var(--grav)', 1) + ' ' + MID) + '</g>';
+  return h;
+}
+let TAG = '';
+// 時計（ちらつき・循環用）
+(function tick(){ if(S && S.fl + S.cv + S.rd + S.ha > 0) S.tk += 1 / 60; requestAnimationFrame(tick); })();
+async function heat(tk, ms = 5200){
+  S.fl = 1;
+  await wait(500, tk);
+  await tw({hr:1}, ms, tk, 'lin');
+}
+const CH6 = '<small>(3) 伝導　(4) 対流　(5) 放射</small>';
+const Q = [
+  { t:'(1)', q:() => 'バター①と②のとけ方のちがいはどうなるか。簡単に説明せよ。',
+    a:'①のバターが先にとけ、②のバターはあとからとける。', w:'加熱している中央に近い①のほうが、先にあたたまる。',
+    rc:'①が先にとけ、②はあとからとける', rev:{},
+    async run(tk){
+      base({md:'pan'});
+      cap('フライパンの中央を、ガスバーナーで加熱する');
+      await heat(tk);
+      await wait(600, tk);
+      cap('①と②、どちらが先にとけた？');
+    }},
+  { t:'(2)', q:() => '(1)から、フライパンはどのようにあたたまると考えられるか。簡単に説明せよ。',
+    a:'加熱した中央から、まわりへ順に（だんだん）熱が伝わってあたたまる。', w:'熱は、熱い部分から冷たい部分へ、物質の中を順に伝わっていく。',
+    rc:'中央から、まわりへ順に熱が伝わる', rev:{ha:1},
+    async run(tk){
+      base({md:'pan'});
+      cap('赤い部分（熱くなった部分）が、どう広がるかを見よう');
+      await heat(tk, 6000);
+      cap('フライパンは、どのようにあたたまっていく？');
+    }},
+  { t:'(3)', q:() => '(2)のように、熱源から直接熱が伝わることを何というか。',
+    a:'伝導（熱伝導）', w:'温度の高い部分から低い部分へ、ふれ合っているところを通して熱が伝わること。',
+    rc:'伝導（熱伝導）', rev:{},
+    async run(tk){
+      base({md:'pan', ha:0});
+      TAG = '伝導（熱伝導）';
+      cap('熱い所 → ふれている所 → となりの所…と、熱が直接伝わる');
+      await tw({ha:1}, 500, tk);
+      await heat(tk, 4500);
+      await tw({tag:1}, 500, tk);
+      cap('この熱の伝わり方を何という？');
+    }},
+  { t:'(4)', q:() => '気体や液体で、あたためられた物質が<u>移動</u>して、熱が全体に伝わることを何というか。',
+    a:'対流', w:'あたためられた水や空気は軽くなって上へ、冷たいものは下へ動き、ぐるぐる回りながら全体があたたまる。',
+    rc:'対流', rev:{},
+    async run(tk){
+      base({md:'water'});
+      TAG = '対流';
+      cap('水を下から加熱する');
+      S.fl = 1;
+      await wait(1200, tk);
+      cap('あたたまった水は上へ、冷たい水は下へ…ぐるぐる回る');
+      await tw({cv:1}, 800, tk);
+      await wait(4500, tk);
+      await tw({tag:1}, 500, tk);
+      cap('物質が移動して熱が伝わることを何という？');
+    }},
+  { t:'(5)', q:() => '光源や熱源から<u>離れていても</u>、光が当たっている所が熱くなる熱の伝わり方を何というか。',
+    a:'放射（熱放射）', w:'熱源から出る光（赤外線など）が、空間をこえて直接物体をあたためる。太陽の光であたたかくなるのも放射。',
+    rc:'放射（熱放射）', rev:{},
+    async run(tk){
+      base({md:'rad'});
+      TAG = '放射（熱放射）';
+      cap('熱源から離れた所に、人がいる');
+      await wait(1200, tk);
+      cap('熱源から光（赤外線）が出て、離れた人に当たる');
+      await tw({rd:1}, 800, tk);
+      await wait(2500, tk);
+      await tw({wm:1, lb:1}, 700, tk);
+      await wait(1500, tk);
+      await tw({tag:1}, 500, tk);
+      cap('この熱の伝わり方を何という？');
+    }},
+  { t:'(6)ア', n:'(6)ア', q:() => 'ファンヒーターは、(3)〜(5)のどの熱の伝わり方を利用しているか。番号で書け。' + CH6,
+    a:'(4)（対流）', w:'あたためた空気をふき出し、部屋の空気を動かして全体をあたためる。', rc:'(4) 対流', rev:{},
+    async run(tk){
+      base({md:'fan'});
+      TAG = '(4) 対流';
+      cap('ファンヒーターは、あたたかい空気をふき出す');
+      await tw({cv:1}, 800, tk);
+      await wait(4500, tk);
+      await tw({tag:1}, 500, tk);
+      cap('どの熱の伝わり方？');
+    }},
+  { t:'(6)イ', n:'(6)イ', q:() => '反射式ストーブは、(3)〜(5)のどの熱の伝わり方を利用しているか。番号で書け。' + CH6,
+    a:'(5)（放射）', w:'熱くなった部分から出る光（赤外線）を反射板で前に集め、離れた人をあたためる。', rc:'(5) 放射', rev:{},
+    async run(tk){
+      base({md:'stove'});
+      TAG = '(5) 放射';
+      cap('反射式ストーブの前に、人がいる');
+      await wait(1000, tk);
+      cap('反射板で、熱くなった部分から出る光を前へ送る');
+      await tw({rd:1}, 800, tk);
+      await wait(2500, tk);
+      await tw({wm:1}, 600, tk);
+      await tw({tag:1}, 500, tk);
+      cap('どの熱の伝わり方？');
+    }},
+  { t:'(6)ウ', n:'(6)ウ', q:() => 'かいろは、(3)〜(5)のどの熱の伝わり方を利用しているか。番号で書け。' + CH6,
+    a:'(3)（伝導）', w:'あたたかいかいろが手にふれていて、ふれている所から直接熱が伝わる。', rc:'(3) 伝導', rev:{},
+    async run(tk){
+      base({md:'kairo'});
+      TAG = '(3) 伝導';
+      cap('あたたかいかいろを、手にのせる');
+      await tw({bl:1}, 900, tk);
+      await tw({ha:1}, 600, tk);
+      await wait(1800, tk);
+      await tw({tag:1}, 500, tk);
+      cap('どの熱の伝わり方？');
+    }},
+];
+function draw(){ svg.innerHTML = scene() + board(); }
+(function loop(){ if(S) draw(); requestAnimationFrame(loop); })();
+let started = false;
+function play(){ token++; Q[tab].run(token).catch(() => {}); }
+function render(){
+  $('tabs').innerHTML = Q.map((x, i) =>
+    `<button role="tab" aria-selected="${i === tab}" class="${shown.has(i) ? 'done' : ''}" data-i="${i}">${x.t}</button>`).join('');
+  const x = Q[tab];
+  $('q').innerHTML = `<span class="no">${x.n || x.t}</span>${x.q()}`;
+  if(shown.has(tab)){
+    $('rv').className = 'reveal';
+    $('rv').innerHTML = `<span class="a">${x.a}</span><span class="why">${x.w}</span>`;
+    $('next').textContent = tab < Q.length - 1 ? `次へ：${Q[tab + 1].t} ▶` : `${Q[0].t} にもどる`;
+  } else {
+    $('rv').className = 'reveal wait';
+    $('rv').textContent = started ? 'アニメを見て考えよう。「次へ」で答えが出ます。' : 'まず問題を読もう。「次へ」でアニメが始まります。';
+    $('next').textContent = started ? '次へ（答えを見る）' : '次へ（アニメを見る）';
+  }
+}
+function preview(){
+  token++;
+  Q[tab].run(token).catch(() => {});
+  token++;
+  cap('問題を読んだら「次へ」を押そう。アニメが始まります');
+}
+function reveal(){
+  const x = Q[tab], tk = ++token;
+  skip = true;
+  x.run(tk).finally(() => { skip = false; }).then(() => {
+    if(tk !== token) return;
+    cap(`答え：${x.rc}`);
+    tw(Object.assign({ans:1}, x.rev), 900, tk).catch(() => {});
+  }).catch(() => {});
+}
+$('next').onclick = () => {
+  if(!started){ started = true; render(); play(); }
+  else if(!shown.has(tab)){ shown.add(tab); render(); reveal(); }
+  else go((tab + 1) % Q.length);
+};
+function go(i){ tab = i; shown.delete(i); started = false; render(); preview(); }
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) go(+b.dataset.i); });
+$('play').onclick = () => { if(!started){ started = true; render(); } play(); };
+function fixAnsHeight(){
+  const box = document.querySelector('.ans'), keep = new Set(shown), t0 = tab;
+  box.style.minHeight = '';
+  let h = 0;
+  Q.forEach((_, i) => { tab = i; shown.add(i); render(); h = Math.max(h, box.offsetHeight); });
+  shown.clear(); keep.forEach(i => shown.add(i));
+  tab = t0; render();
+  box.style.minHeight = h + 'px';
+}
+addEventListener('resize', fixAnsHeight);
+document.fonts && document.fonts.ready.then(fixAnsHeight);
+render(); fixAnsHeight();
+preview();
+})();
+</script>
+<!-- autofit: 画面サイズに合わせて全体を拡大（スマホは今まで通り、タブレットは画面いっぱい） -->
+<script>
+(() => {
+  const root = document.documentElement;
+  const MIN_W = 600;   // これより狭い画面（スマホ）は拡大しない
+  const BASE_W = 360;  // 拡大後も、ページの横幅はこれ以上を保つ
+  const overflows = () => {
+    const y = scrollY;
+    scrollTo(0, 1e6);
+    const o = scrollY > 1;
+    scrollTo(0, y);
+    return o;
+  };
+  function fit(){
+    const W = innerWidth, H = innerHeight;
+    root.style.zoom = '';
+    if(W < MIN_W || !('zoom' in root.style)) return;
+    let lo = 1, hi = Math.max(1, W / BASE_W);
+    root.style.zoom = hi;
+    if(!overflows()) return;
+    for(let i = 0; i < 9; i++){
+      const m = (lo + hi) / 2;
+      root.style.zoom = m;
+      if(overflows()) hi = m; else lo = m;
+    }
+    root.style.zoom = Math.max(1, lo * 0.95);
+    scrollTo(0, 0);
+  }
+  let raf = 0;
+  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTimeout(fit, 0)); };
+  addEventListener('resize', later);
+  addEventListener('orientationchange', later);
+  fit();
+  document.fonts && document.fonts.ready.then(later);
+  setTimeout(later, 400);
+})();
+</script>
+
+</body></html>

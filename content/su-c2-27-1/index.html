@@ -1,0 +1,376 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>中2 p27 問1 動く点Pと△APC〔一次関数〕</title>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+/* 1画面：タブ → 問題 → 図(+グラフ) → 説明 → 下に固定の操作ボタン */
+:root{
+  --bg:#f3f6fa; --paper:#ffffff; --ink:#1c2938; --muted:#5d6c7e; --line:#d6dee8; --grid:#e4e9f0;
+  --base:#e0602a; --height:#2a72d2; --tri:#f5c242; --p:#c2264e;
+  --f-disp:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f151d; --paper:#18212c; --ink:#e7edf4; --muted:#9caabb; --line:#2d3b4c; --grid:#223040;
+  --base:#ff8b52; --height:#61a4ff; --tri:#d9a82e; --p:#ff5d86; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f151d; --paper:#18212c; --ink:#e7edf4; --muted:#9caabb; --line:#2d3b4c; --grid:#223040;
+  --base:#ff8b52; --height:#61a4ff; --tri:#d9a82e; --p:#ff5d86; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6}
+.app{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px 0;display:flex;flex-direction:column;gap:8px}
+h1{font-family:var(--f-disp);font-size:17px;margin:0;text-wrap:balance}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+button{font-family:var(--f-disp);font-size:15px;font-weight:700;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);padding:8px 4px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--height);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.tabs button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.q{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.q .setup{font-size:13px;color:var(--muted);margin:0}
+.q .ask{font-weight:700;margin:2px 0 0}
+.stage{display:grid;gap:4px;justify-items:center}
+.stage svg{width:100%;height:auto;display:block}
+.fig svg{max-width:380px}
+.stage.g .fig svg{max-height:135px}
+.graph svg{max-height:225px;max-width:380px}
+.fig,.graph{width:100%;display:flex;justify-content:center}
+@media (min-width:640px){.stage.g{grid-template-columns:1fr 1fr;align-items:center}.stage.g .fig svg{max-height:none}}
+.readout{text-align:center;font-family:var(--f-disp);font-size:16px;font-variant-numeric:tabular-nums;min-height:1.6em}
+.readout .y{color:var(--p)}
+.expl{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:84px}
+.expl .cnt{font-size:12px;color:var(--muted);letter-spacing:.06em}
+.expl .txt{font-size:15.5px}
+.ans{border:2px solid var(--p);border-radius:12px;padding:8px 12px;background:var(--paper)}
+.ans .lab{font-family:var(--f-disp);color:var(--p);font-weight:700;font-size:13px;letter-spacing:.08em}
+.ans .txt{font-size:16px;font-weight:700}
+.controls{position:sticky;bottom:0;background:var(--bg);display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr 1fr;gap:5px;padding-block:8px calc(8px + env(safe-area-inset-bottom,0px))}
+.controls button{font-size:14px;padding:8px 2px;line-height:1.25}
+#next{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#ansBtn{color:var(--p);border-color:var(--p)}
+mjx-container{font-size:105%!important}
+svg text{font-family:var(--f-disp)}
+.halo{paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round}
+</style>
+
+<div class="app">
+  <h1>動く点Pと△APCの面積</h1>
+  <div class="tabs" role="group" aria-label="問題の切りかえ">
+    <button id="t1" aria-pressed="true">(1)</button>
+    <button id="t2" aria-pressed="false">(2)</button>
+    <button id="t3" aria-pressed="false">(3)</button>
+    <button id="t4" aria-pressed="false">(4)</button>
+  </div>
+  <div class="q">
+    <p class="setup">長方形ABCD（AB＝3cm、BC＝5cm）の辺上を、点PがAから B、C を通って D まで毎秒1cmで進む。出発してから $x$ 秒後の △APC の面積を $y\ \mathrm{cm^2}$ とする。</p>
+    <p class="ask" id="ask"></p>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="fig">
+      <svg viewBox="0 0 300 185" aria-label="長方形ABCDと点P">
+        <polygon id="tri" fill="var(--tri)" fill-opacity=".55" stroke="var(--tri)" stroke-width="1.5"/>
+        <rect x="50" y="25" width="200" height="120" fill="none" stroke="var(--ink)" stroke-width="2"/>
+        <line id="band" stroke="var(--p)" stroke-opacity=".22" stroke-width="16" stroke-linecap="round"/>
+        <polyline id="full" fill="none" stroke="var(--muted)" stroke-width="2.5" stroke-dasharray="6 4"/>
+        <polyline id="trav" fill="none" stroke="var(--p)" stroke-opacity=".55" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+        <line id="hLine" stroke="var(--height)" stroke-width="5" stroke-linecap="round"/>
+        <line id="bLine" stroke="var(--base)" stroke-width="5" stroke-linecap="round"/>
+        <path id="rtB" d="M50 131 H64 V145" fill="none" stroke="var(--ink)" stroke-width="1.8"/>
+        <text x="42" y="25" text-anchor="end" font-size="15" fill="var(--ink)">A</text>
+        <text x="258" y="25" font-size="15" fill="var(--ink)">D</text>
+        <text x="42" y="158" text-anchor="end" font-size="15" fill="var(--ink)">B</text>
+        <text x="258" y="158" font-size="15" fill="var(--ink)">C</text>
+        <text id="dim3" x="40" y="90" text-anchor="end" font-size="12" fill="var(--muted)">3cm</text>
+        <text id="dim5" x="150" y="176" text-anchor="middle" font-size="12" fill="var(--muted)">5cm</text>
+        <text id="travT" class="halo" font-size="12.5" font-weight="700" fill="var(--p)"></text>
+        <text id="fullT" class="halo" font-size="12.5" font-weight="700" fill="var(--ink)"></text>
+        <g id="marks"></g>
+        <text id="bT" class="halo" font-size="12.5" font-weight="700" fill="var(--base)"></text>
+        <text id="hT" class="halo" font-size="12.5" font-weight="700" fill="var(--height)"></text>
+        <circle id="pt" r="6.5" fill="var(--p)" stroke="var(--paper)" stroke-width="2"/>
+        <text id="pT" font-size="15" font-weight="700" fill="var(--p)" text-anchor="middle">P</text>
+      </svg>
+    </div>
+    <div class="graph" id="graphBox" hidden>
+      <svg viewBox="0 0 320 228" aria-label="xとyのグラフ">
+        <g id="gGrid"></g>
+        <g id="gGuide"></g>
+        <line id="gH" stroke="var(--height)" stroke-width="1.6" stroke-dasharray="5 4"/>
+        <text id="gHT" font-size="11" fill="var(--height)"></text>
+        <path id="gPath" fill="none" stroke="var(--p)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle id="gDot" r="5" fill="var(--p)" stroke="var(--paper)" stroke-width="2"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="readout" id="readout"></div>
+
+  <div class="expl">
+    <div class="cnt" id="cnt"></div>
+    <div class="txt" id="expl"></div>
+  </div>
+  <div class="ans" id="ans" hidden>
+    <div class="lab">答え</div>
+    <div class="txt" id="ansTxt"></div>
+  </div>
+
+  <div class="controls">
+    <button id="reset">最初から</button>
+    <button id="speed">速さ<br>×1</button>
+    <button id="prev">◀ もどる</button>
+    <button id="next">つぎへ ▶</button>
+    <button id="ansBtn">答え</button>
+  </div>
+</div>
+
+<script>
+window.MathJax={tex:{inlineMath:[['$','$']]},svg:{fontCache:'global'},
+  startup:{typeset:false,ready(){MathJax.startup.defaultReady();MathJax.startup.promise.then(()=>tex(document.querySelector('.app')));}}};
+</script>
+<script src="../../vendor/mathjax/3.2.2/es5/tex-svg.js"></script>
+<script>
+function tex(el){ if(window.MathJax&&MathJax.typesetPromise){ MathJax.typesetClear&&MathJax.typesetClear([el]); MathJax.typesetPromise([el]).catch(()=>{}); } }
+const $=id=>document.getElementById(id);
+const A={x:50,y:25},B={x:50,y:145},C={x:250,y:145},D={x:250,y:25},U=40;
+function Ppos(x){ if(x<=3) return {x:A.x,y:A.y+U*x}; if(x<=8) return {x:B.x+U*(x-3),y:B.y}; return {x:C.x,y:C.y-U*(Math.min(x,11)-8)}; }
+function area(x){ if(x<=3) return 2.5*x; if(x<=8) return 1.5*(8-x); return 2.5*(x-8); }
+
+const DEF={x:0,tri:false,seg:null,lab:'num',noH:false,band:null,travel:false,full:false,marks:[],showY:false,graph:false,trace:false,tf:0,tt:null,gdot:false,hline:null,gpts:[],moving:false};
+let S={...DEF};
+
+function fmt(v){
+  if(S.moving) return v.toFixed(1);
+  const r=Math.round(v*100)/100;
+  if(Math.abs(r-Math.round(r))<1e-9) return String(Math.round(r));
+  if(Math.abs(r*2-Math.round(r*2))<1e-9) return r.toFixed(1);
+  return '約'+r.toFixed(1);
+}
+function setLine(el,p,q){ el.setAttribute('x1',p.x);el.setAttribute('y1',p.y);el.setAttribute('x2',q.x);el.setAttribute('y2',q.y); }
+function setText(el,x,y,s,anchor){ el.setAttribute('x',x);el.setAttribute('y',y);el.textContent=s;el.setAttribute('text-anchor',anchor||'middle'); }
+
+/* ---- グラフ ---- */
+const gx=x=>36+x*22, gy=y=>200-y*20;
+(function grid(){
+  let h='';
+  for(let i=0;i<=12;i++) h+=`<line x1="${gx(i)}" y1="${gy(0)}" x2="${gx(i)}" y2="${gy(8.5)}" stroke="var(--grid)" stroke-width="${i%5?1:1.6}"/>`;
+  for(let j=0;j<=17;j++){const y=j*0.5;h+=`<line x1="${gx(0)}" y1="${gy(y)}" x2="${gx(12)}" y2="${gy(y)}" stroke="var(--grid)" stroke-width="${j%5?1:1.6}"/>`;}
+  h+=`<line x1="${gx(0)}" y1="${gy(0)}" x2="${gx(12.4)}" y2="${gy(0)}" stroke="var(--ink)" stroke-width="1.6"/>`;
+  h+=`<line x1="${gx(0)}" y1="${gy(0)}" x2="${gx(0)}" y2="${gy(8.9)}" stroke="var(--ink)" stroke-width="1.6"/>`;
+  [2.5,5,7.5].forEach(v=>h+=`<text x="${gx(0)-5}" y="${gy(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}</text>`);
+  [5,10].forEach(v=>h+=`<text x="${gx(v)}" y="${gy(0)+15}" text-anchor="middle" font-size="11" fill="var(--muted)">${v}</text>`);
+  h+=`<text x="${gx(0)-5}" y="${gy(0)+15}" text-anchor="end" font-size="11" fill="var(--muted)">O</text>`;
+  h+=`<text x="${gx(12.4)+2}" y="${gy(0)+4}" font-size="11" fill="var(--ink)">x(秒)</text>`;
+  h+=`<text x="${gx(0)}" y="${gy(8.9)-5}" text-anchor="middle" font-size="11" fill="var(--ink)">y(cm²)</text>`;
+  $('gGrid').innerHTML=h;
+})();
+
+function render(){
+  const p=Ppos(S.x);
+  $('pt').setAttribute('cx',p.x); $('pt').setAttribute('cy',p.y);
+  let lx=p.x,ly=p.y;
+  if(S.x<3){lx=p.x-14;ly=p.y+5;} else if(S.x<=8){ly=p.y+20;} else {lx=p.x+14;ly=p.y+5;}
+  $('pT').setAttribute('x',lx); $('pT').setAttribute('y',ly);
+  $('tri').setAttribute('points',`${A.x},${A.y} ${p.x},${p.y} ${C.x},${C.y}`);
+  $('tri').style.display=S.tri?'':'none';
+
+  const b=$('bLine'),h=$('hLine'),bT=$('bT'),hT=$('hT');
+  [b,h,bT,hT].forEach(e=>e.style.display=S.seg?'':'none');
+  const v=S.lab==='var';
+  if(S.seg==='AB'){
+    setLine(b,A,p); setText(bT,A.x+9,(A.y+p.y)/2+4,'底辺 AP = '+(v?'x':fmt(S.x))+' cm','start');
+    setLine(h,B,C); setText(hT,(B.x+C.x)/2,B.y-9,'高さ BC = 5 cm');
+  }else if(S.seg==='BC'){
+    setLine(b,p,C); setText(bT,Math.min((p.x+C.x)/2,200),C.y-9,'底辺 PC = '+(v?'(8−x)':fmt(8-S.x))+' cm');
+    setLine(h,A,B); setText(hT,A.x+9,(A.y+B.y)/2,'高さ AB = 3 cm','start');
+  }else if(S.seg==='CD'){
+    setLine(b,C,p); setText(bT,C.x-9,(C.y+p.y)/2+4,'底辺 CP = '+(v?'(x−8)':fmt(S.x-8))+' cm','end');
+    setLine(h,A,D); setText(hT,(A.x+D.x)/2,A.y+17,'高さ AD = 5 cm');
+  }
+  if(S.noH){h.style.display='none';hT.style.display='none';}
+  $('rtB').style.display=(cur<=1&&(S.seg==='AB'||S.seg==='BC')&&!S.noH)?'':'none';
+  const band=$('band'); band.style.display=S.band?'':'none';
+  if(S.band==='AB') setLine(band,A,B); else if(S.band==='BC') setLine(band,B,C);
+  const tr=$('trav'),trT=$('travT');
+  tr.style.display=trT.style.display=S.travel?'':'none';
+  if(S.travel){
+    const pts=S.x<=3?[A,p]:[A,B,p];
+    tr.setAttribute('points',pts.map(q=>q.x+','+q.y).join(' '));
+    setText(trT,A.x+9,68,'進んだ道のり ＝ x cm','start');
+  }
+  const fu=$('full'),fuT=$('fullT');
+  fu.style.display=fuT.style.display=S.full?'':'none';
+  if(S.full){ fu.setAttribute('points',`${A.x},${A.y} ${B.x},${B.y} ${C.x},${C.y}`); setText(fuT,165,100,'AB＋BC ＝ 3＋5 ＝ 8 cm'); }
+  const MP={A:[A.x+6,A.y-8,'start'],B:[B.x+6,B.y+18,'start'],C:[C.x-6,C.y+18,'end']};
+  $('marks').innerHTML=S.marks.map(m=>{const q=MP[m.at];return `<text x="${q[0]}" y="${q[1]}" text-anchor="${q[2]}" font-size="12" font-weight="700" fill="var(--p)">${m.t}</text>`;}).join('');
+
+  let r='x = '+fmt(S.x)+' 秒';
+  if(S.showY) r+='　／　<span class="y">△APC = '+fmt(area(S.x))+' cm²</span>';
+  $('readout').innerHTML=r;
+
+  $('graphBox').hidden=!S.graph; $('stage').classList.toggle('g',S.graph);
+  if(S.graph){
+    let d='';
+    if(S.trace){
+      const end=S.tt==null?S.x:S.tt;
+      const xs=[S.tf,...[3,8].filter(k=>k>S.tf&&k<end),end];
+      if(end>S.tf) d=xs.map((x,i)=>(i?'L':'M')+gx(x)+' '+gy(area(x))).join(' ');
+    }
+    $('gPath').setAttribute('d',d);
+    $('gDot').style.display=S.gdot?'':'none';
+    $('gDot').setAttribute('cx',gx(S.x)); $('gDot').setAttribute('cy',gy(area(S.x)));
+    const gH=$('gH'),gHT=$('gHT');
+    gH.style.display=gHT.style.display=S.hline==null?'none':'';
+    if(S.hline!=null){ setLine(gH,{x:gx(0),y:gy(S.hline)},{x:gx(12),y:gy(S.hline)}); setText(gHT,gx(11.9),gy(S.hline)-4,'y = '+S.hline,'end'); }
+    let g='';
+    S.gpts.forEach(q=>{
+      g+=`<line x1="${gx(q.x)}" y1="${gy(q.y)}" x2="${gx(q.x)}" y2="${gy(0)}" stroke="var(--muted)" stroke-dasharray="3 3"/>`;
+      if(q.y>0) g+=`<line x1="${gx(0)}" y1="${gy(q.y)}" x2="${gx(q.x)}" y2="${gy(q.y)}" stroke="var(--muted)" stroke-dasharray="3 3"/>`;
+      g+=`<circle cx="${gx(q.x)}" cy="${gy(q.y)}" r="3.5" fill="var(--ink)"/>`;
+      if(q.xl) g+=`<text x="${gx(q.x)}" y="${gy(0)+27}" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--p)">${q.xl}</text>`;
+    });
+    $('gGuide').innerHTML=g;
+  }
+}
+
+/* ---- アニメーション ---- */
+const SPEEDS=[[1,'×1'],[2,'×2'],[0.5,'ゆっくり']]; let sp=0;
+const MS_PER_SEC=1100; let runId=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let INSTANT=false;
+function anim(to){
+  if(INSTANT){S.x=to;return Promise.resolve();}
+  const my=runId;
+  return new Promise(res=>{
+    if(reduce){S.x=to;render();return res();}
+    S.moving=true; let last=performance.now();
+    function f(t){
+      if(my!==runId){S.moving=false;return res();}
+      const dx=(t-last)/MS_PER_SEC*SPEEDS[sp][0]; last=t;
+      const dir=Math.sign(to-S.x);
+      S.x+=dir*dx;
+      if((dir>0&&S.x>=to)||(dir<0&&S.x<=to)||dir===0){S.x=to;S.moving=false;render();return res();}
+      render(); requestAnimationFrame(f);
+    }
+    requestAnimationFrame(f);
+  });
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms/SPEEDS[sp][0]));
+
+/* ---- 問題データ ---- */
+const PROBS=[
+{ ask:'(1) 出発してから2秒後の △APC の面積を求めよう。',
+  init:{lab:'num'},
+  intro:'「つぎへ」を押すと、点Pが動きはじめます。',
+  steps:[
+   {t:'点Pは毎秒1cmで進むので、2秒後には A から <b>2cm</b> 進んだところ（辺AB上）にいます。',run:()=>anim(2)},
+   {t:'A、P、C を結ぶと、色のついた三角形が △APC です。',run:()=>{S.tri=true;}},
+   {t:'辺AB上の AP を<span style="color:var(--base);font-weight:700">底辺</span>とみると、<span style="color:var(--height);font-weight:700">高さ</span>は BC ＝ 5cm です。',run:()=>{S.seg='AB';}},
+   {t:'面積は　底辺 × 高さ × $\\dfrac{1}{2}$ より　$2\\times 5\\times\\dfrac{1}{2}$　を計算しよう。'}
+  ],
+  answer:'$2\\times 5\\times\\dfrac{1}{2}=5$　　答え　$5\\ \\mathrm{cm^2}$',
+  onAnswer:()=>{S.showY=true;}
+},
+{ ask:'(2) 次のとき、$y$ を $x$ の式で表し、$x$ の変域も求めよう。　① P が辺AB上　② P が辺BC上',
+  init:{lab:'var',showY:true},
+  intro:'「つぎへ」を押すと、① から順に △APC の変わり方を見ていきます。',
+  steps:[
+   {t:'<b>①</b> P が辺AB上を進むとき。途中で止めて考えよう。',run:()=>{S.tri=true;return anim(1.8);}},
+   {t:'P は毎秒 1cm で進むので、$x$ 秒後には A から $x$ cm 進んでいます。<br>だから　<b>AP ＝ $x$ cm</b>',run:()=>{S.travel=true;}},
+   {t:'<span style="color:var(--base);font-weight:700">底辺は AP</span>（$x$ cm）、<span style="color:var(--height);font-weight:700">高さは BC</span>（5cm）です。',run:()=>{S.travel=false;S.seg='AB';}},
+   {t:'底辺 × 高さ × $\\dfrac{1}{2}$ より<br>$y=x\\times 5\\times\\dfrac{1}{2}=\\dfrac{5}{2}x$'},
+   {t:'変域を考えよう。P を B まで動かします。<br>A を出発したのが 0秒、B に着くのが 3秒。',run:async()=>{S.seg=null;S.marks=[{at:'A',t:'0秒'}];await anim(3);S.marks.push({at:'B',t:'3秒'});S.band='AB';}},
+   {t:'色のついた辺AB上を動くのは 0秒から3秒まで。<br>変域はここ →　<b>$0\\leqq x\\leqq 3$</b>'},
+   {t:'<b>②</b> P が辺BC上を進むとき。途中で止めて考えよう。',run:()=>{S.band=null;S.marks=[];S.seg=null;return anim(5.5);}},
+   {t:'P が A から進んできた道のりは、①と同じく <b>$x$ cm</b>（A → B → P）。',run:()=>{S.travel=true;}},
+   {t:'A から C までの道のりは<br>AB ＋ BC ＝ 3 ＋ 5 ＝ <b>8 cm</b>',run:()=>{S.full=true;}},
+   {t:'8cm のうち $x$ cm 進んだので、残りが PC。<br><b>PC ＝ $8-x$ (cm)</b>',run:()=>{S.seg='BC';S.noH=true;}},
+   {t:'<span style="color:var(--base);font-weight:700">底辺は PC</span>（$8-x$ cm）、<span style="color:var(--height);font-weight:700">高さは AB</span>（3cm）。',run:()=>{S.travel=false;S.full=false;S.noH=false;}},
+   {t:'底辺 × 高さ × $\\dfrac{1}{2}$ より<br>$y=(8-x)\\times 3\\times\\dfrac{1}{2}=-\\dfrac{3}{2}x+12$'},
+   {t:'変域を考えよう。P を C まで動かします。<br>B にいたのが 3秒、C に着くのが 8秒。',run:async()=>{S.seg=null;S.marks=[{at:'B',t:'3秒'}];await anim(8);S.marks.push({at:'C',t:'8秒'});S.band='BC';}},
+   {t:'色のついた辺BC上を動くのは 3秒から8秒まで。<br>変域はここ →　<b>$3\\leqq x\\leqq 8$</b>'}
+  ],
+  answer:'①　$y=\\dfrac{5}{2}x$　（$0\\leqq x\\leqq 3$）<br>②　$y=-\\dfrac{3}{2}x+12$　（$3\\leqq x\\leqq 8$）'
+},
+{ ask:'(3) P が A から D まで動くときの $x$ と $y$ の関係をグラフに表そう。',
+  init:{lab:'var',showY:true,graph:true,trace:true,gdot:true},
+  intro:'「つぎへ」を押すと、P の動きに合わせてグラフがかかれていきます。',
+  steps:[
+   {t:'<b>AB上</b>（$0\\leqq x\\leqq 3$）：$y=\\dfrac{5}{2}x$<br>$x=3$ のとき $y=7.5$',run:async()=>{S.tri=true;S.seg='AB';await anim(3);S.gpts=[{x:3,y:7.5,xl:'3'}];}},
+   {t:'<b>BC上</b>（$3\\leqq x\\leqq 8$）：$y=-\\dfrac{3}{2}x+12$<br>$x=8$ のとき $y=0$',run:async()=>{S.seg='BC';await anim(8);S.gpts.push({x:8,y:0,xl:'8'});}},
+   {t:'<b>CD上</b>：底辺 CP ＝ $(x-8)$ cm、高さ AD ＝ 5cm。<br>$y=\\dfrac{5}{2}(x-8)$　$x=11$ のとき $y=7.5$',run:async()=>{S.seg='CD';await anim(11);S.gpts.push({x:11,y:7.5,xl:'11'});}}
+  ],
+  answer:'点 $(0,\\,0)$、$(3,\\,7.5)$、$(8,\\,0)$、$(11,\\,7.5)$ を順に線分で結んだ折れ線',
+  onAnswer:()=>{runId++;S.moving=false;S.x=11;S.tri=true;S.seg='CD';S.gpts=[{x:3,y:7.5,xl:'3'},{x:8,y:0,xl:'8'},{x:11,y:7.5,xl:'11'}];}
+},
+{ ask:'(4) P が辺BC上にあるとき、△APC の面積が $5\\ \\mathrm{cm^2}$ になるのは、出発してから何秒後か求めよう。',
+  init:{x:3,lab:'var',tri:true,seg:'BC',graph:true},
+  intro:'P が辺BC上にいるのは、3秒後から8秒後のあいだです。',
+  steps:[
+   {t:'辺BC上での式は、(2)② で求めた　$y=-\\dfrac{3}{2}x+12$',run:()=>{S.trace=true;S.tf=3;S.tt=8;}},
+   {t:'面積が 5cm² だから $y=5$ を代入。<br>グラフでは、$y=5$ の横線と交わる点です。',run:()=>{S.hline=5;}},
+   {t:'$5=-\\dfrac{3}{2}x+12$<br>$\\dfrac{3}{2}x=7$　を解こう。'},
+   {t:'P を動かして、面積がちょうど 5cm² になるところを確かめよう。',run:async()=>{S.gdot=true;S.showY=true;await anim(14/3);S.gpts=[{x:14/3,y:5,xl:'?'}];}}
+  ],
+  answer:'$x=7\\times\\dfrac{2}{3}=\\dfrac{14}{3}$　　答え　$\\dfrac{14}{3}$ 秒後（$4\\dfrac{2}{3}$ 秒後）',
+  onAnswer:()=>{runId++;S.moving=false;S.x=14/3;S.trace=true;S.tf=3;S.tt=8;S.hline=5;S.gdot=true;S.showY=true;S.gpts=[{x:14/3,y:5,xl:'14/3'}];}
+}];
+
+let cur=0, si=0, busy=false;
+function showExpl(html){ $('expl').innerHTML=html; tex($('expl')); }
+function updCnt(){
+  const n=PROBS[cur].steps.length;
+  $('cnt').textContent=si===0?'スタート':'ステップ '+si+' / '+n;
+  $('next').disabled=busy||si>=n;
+  $('prev').disabled=si===0;
+}
+async function prev(){
+  if(si===0) return;
+  const target=si-1, P=PROBS[cur];
+  runId++; const my=runId;
+  S={...DEF,gpts:[],marks:[],...P.init};
+  $('ans').hidden=true; $('ansBtn').textContent='答え';
+  busy=true; INSTANT=true;
+  for(let k=0;k<target;k++){ const r=P.steps[k].run; if(r) await r(); }
+  INSTANT=false;
+  if(my!==runId) return;
+  si=target; busy=false; S.moving=false;
+  showExpl(target?P.steps[target-1].t:P.intro);
+  render(); updCnt();
+}
+function load(i){
+  runId++; busy=false; cur=i; si=0;
+  S={...DEF,gpts:[],marks:[],...PROBS[i].init};
+  for(let k=0;k<4;k++) $('t'+(k+1)).setAttribute('aria-pressed',k===i);
+  $('ask').innerHTML=PROBS[i].ask; tex($('ask'));
+  showExpl(PROBS[i].intro);
+  $('ans').hidden=true; $('ansBtn').textContent='答え';
+  updCnt(); render();
+}
+async function next(){
+  const P=PROBS[cur]; if(busy||si>=P.steps.length) return;
+  const st=P.steps[si++]; const my=runId;
+  busy=true; updCnt(); showExpl(st.t);
+  if(st.run) await st.run();
+  if(my!==runId) return;
+  busy=false; render(); updCnt();
+}
+function toggleAns(){
+  const a=$('ans');
+  if(a.hidden){
+    const P=PROBS[cur];
+    if(P.onAnswer){P.onAnswer(); busy=false; si=Math.max(si,0); updCnt();}
+    $('ansTxt').innerHTML=P.answer; a.hidden=false; tex($('ansTxt'));
+    $('ansBtn').textContent='答えをかくす'; render();
+  }else{ a.hidden=true; $('ansBtn').textContent='答え'; }
+}
+for(let k=0;k<4;k++) $('t'+(k+1)).onclick=()=>load(k);
+$('next').onclick=next;
+$('prev').onclick=prev;
+$('reset').onclick=()=>load(cur);
+$('ansBtn').onclick=toggleAns;
+$('speed').onclick=()=>{sp=(sp+1)%SPEEDS.length;$('speed').innerHTML='速さ<br>'+SPEEDS[sp][1];};
+load(0);
+</script>
+
+</body></html>
