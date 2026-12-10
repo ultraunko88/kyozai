@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>中1 p37 問2 紙の枚数と厚さ〔比例〕</title>
+<title>中2 p32 問2 鋭角・直角・鈍角三角形を見分ける〔角〕</title>
 
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
@@ -10,15 +10,15 @@
 <script src="../../vendor/katex/0.16.9/katex.min.js"></script>
 <style>
 :root{
-  --bg:#f6f8fb; --paper:#ffffff; --ink:#1d2a44; --muted:#5d6b84; --line:#d8e1ec;
+  --bg:#f6f8fb; --paper:#ffffff; --ink:#1d2a44; --muted:#5d6b84; --line:#d8e1ec; --grid:#e9eef5;
   --c1:#d4501c; --c1bg:#fff0e6; --c2:#0f7f7a; --c2bg:#e2f5f4; --c3:#7a4fd0; --c3bg:#f1eafd; --c4:#c2307a;
   --f-body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#111723; --paper:#18202f; --ink:#e6ecf5; --muted:#9aa8bf; --line:#2c3a52;
+  --bg:#111723; --paper:#18202f; --ink:#e6ecf5; --muted:#9aa8bf; --line:#2c3a52; --grid:#202b3d;
   --c1:#ff8a50; --c1bg:#3a2619; --c2:#3fd0c6; --c2bg:#14363b; --c3:#b79bff; --c3bg:#2c2443; --c4:#ff7fb8; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#111723; --paper:#18202f; --ink:#e6ecf5; --muted:#9aa8bf; --line:#2c3a52;
+  --bg:#111723; --paper:#18202f; --ink:#e6ecf5; --muted:#9aa8bf; --line:#2c3a52; --grid:#202b3d;
   --c1:#ff8a50; --c1bg:#3a2619; --c2:#3fd0c6; --c2bg:#14363b; --c3:#b79bff; --c3bg:#2c2443; --c4:#ff7fb8; color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -26,119 +26,121 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1
 .app{max-width:1000px;margin:0 auto;height:100%;display:flex;flex-direction:column;gap:6px;padding-block:8px 6px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:10px}
-header{padding:6px 10px;display:flex;flex-direction:column;gap:2px}
+header{padding:6px 10px;display:flex;flex-direction:column;gap:3px}
 .top{display:flex;align-items:center;gap:6px}
-.qno{font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+.qno{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
 .parts{display:flex;gap:5px;margin-left:auto}
 .parts button{font:inherit;font-weight:700;font-size:13px;padding:2px 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--paper);color:var(--muted);cursor:pointer}
 .parts button.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
-.prob{font-size:13.5px;line-height:1.45}
+.prob{font-size:16.5px;line-height:1.45}
+.sub{font-size:16.5px;font-weight:700;line-height:1.45}
+.prob .katex,.sub .katex{font-size:1.05em}
 main{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
-.calc{flex:none;padding:7px 11px;display:flex;flex-direction:column;gap:5px;overflow:hidden}
-.graph{flex:1;min-height:100px;padding:2px}
+.graph{flex:none;height:clamp(110px,21vh,190px);padding:2px}
 .graph svg{width:100%;height:100%;display:block}
-.cap{display:flex;gap:8px;align-items:flex-start;font-size:14px;min-height:2.6em;line-height:1.45}
-.badge{flex:none;font-size:11.5px;font-weight:700;color:var(--paper);background:var(--muted);border-radius:4px;padding:1px 7px;margin-top:2px}
-.badge.b1{background:var(--c1)} .badge.b2{background:var(--c2)} .badge.b3{background:var(--c3)} .badge.bq{background:var(--c4)}
-.qt{font-weight:700;color:var(--c4);border:2px dashed var(--c4);border-radius:8px;padding:1px 10px;animation:fin .5s ease both;animation-delay:.3s}
+.calc{flex:1;min-height:0;padding:8px 12px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.cap{display:flex;gap:8px;align-items:flex-start;font-size:14.5px;min-height:2.6em}
+.badge{flex:none;font-size:11.5px;font-weight:700;color:var(--paper);background:var(--muted);border-radius:4px;padding:1px 7px;margin-top:3px}
+.badge.b1{background:var(--c1)} .badge.b2{background:var(--c2)} .badge.b3{background:var(--c3)}
 .cap .katex{font-size:1.05em}
-/* 証明 */
-.proof{font-size:15.5px;line-height:1.78}
-.proof .pl{white-space:nowrap}
-.proof .pl.wrap{white-space:normal}
-.proof .katex{font-size:1.06em}
-.mk{font-size:.82em;color:var(--muted);margin-left:2px}
-.bk{display:inline-flex;align-items:center;justify-content:center;min-width:var(--w,2em);height:1.5em;border:1.8px solid var(--ink);border-radius:4px;vertical-align:middle;padding:0 3px;margin:0 2px;line-height:1}
-.bk.on{border-color:var(--c4);box-shadow:0 0 0 3px color-mix(in srgb,var(--c4) 30%,transparent);animation:glow 1s ease-in-out infinite alternate}
-.bk .fv{display:inline-block;color:var(--c1);font-weight:700}
-.bk .fv.pop{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both;animation-delay:var(--fd,0s)}
-.bk.long .fv{font-size:13.5px}
-@keyframes glow{to{box-shadow:0 0 0 6px color-mix(in srgb,var(--c4) 12%,transparent)}}
-.k1{color:var(--c1);font-weight:700}.k2{color:var(--c2);font-weight:700}.k3{color:var(--c3);font-weight:700}
-/* 計算 */
 .rows{display:flex;flex-direction:column;gap:2px}
-.ln{display:flex;align-items:center;gap:10px;min-height:1.9em;font-size:22px;white-space:nowrap;opacity:0;animation:fin .5s ease forwards;animation-delay:var(--d,0s)}
-.ln:has(.mfrac){padding:4px 0}
-.ln.sm{font-size:18px}
-.ln.still,.ln.still *{animation:none!important}
-.ln.still{opacity:1;color:var(--muted)}
-.ln.still .slot,.ln.still [data-src]{visibility:visible!important}
-.ln.still svg line{stroke-dashoffset:0}
-.ln.still .frac-line{transform:none}
-.ln.still .tw{opacity:1}
+.ln{display:flex;align-items:center;gap:10px;min-height:1.9em;font-size:25px;white-space:nowrap;opacity:0;animation:fin .5s ease forwards;animation-delay:var(--d,0s)}
+.ln:has(.mfrac){padding:6px 0}
+.ln .note{font-size:12.5px;color:var(--muted);font-family:var(--f-body)}
+.ln .note .katex{font-size:1em}
+.ln.old{color:var(--muted)}
+.ln.ans .katex{border:2.5px solid var(--c1);border-radius:8px;padding:2px 10px;color:var(--c1)}
 .slot{display:inline-block;color:var(--c1);background:var(--c1bg);border-radius:5px;padding:0 3px}
-.wait{visibility:hidden}
-.pop{animation:pop .45s cubic-bezier(.3,1.6,.5,1) both}
-.res{display:inline-block;color:var(--c2);background:var(--c2bg);border-radius:5px;padding:0 4px;font-weight:700}
+.slot.wait{visibility:hidden}
+.slot.pop,.res.pop{animation:pop .45s cubic-bezier(.3,1.6,.5,1) both}
+.pw{display:inline-block;color:var(--c3);background:var(--c3bg);border-radius:5px;padding:0 3px}
+.res{display:inline-block;color:var(--c2);background:var(--c2bg);border-radius:5px;padding:0 3px;font-weight:700}
 .tw{color:var(--c2)}
+.ln.still,.ln.still *{animation:none!important}
+.ln.still{opacity:1}
+.ln.still .slot.wait{visibility:visible}
+.ln.still svg line{stroke-dashoffset:0}
+.ln.still .mA{opacity:0}
+.ln.still .pmS,.ln.still .rad svg,.ln.still .mB{opacity:1}
+.ln.qn{font-size:16px;font-weight:700;color:var(--c4);border:2px dashed var(--c4);border-radius:8px;padding:3px 12px;align-self:flex-start;min-height:0;margin-top:4px}
+.ln.qn .katex{font-size:1.1em}
+.swap{display:inline-flex;align-items:baseline}
+.sE{margin:0 .28em}
+.sA,.sB{display:inline-block;color:var(--c1)}
+.sA{animation:swA 1.3s ease-in-out both;animation-delay:calc(var(--d,0s) + .6s)}
+.sB{animation:swB 1.3s ease-in-out both;animation-delay:calc(var(--d,0s) + .6s)}
+@keyframes swA{0%{transform:translateX(var(--x))}50%{transform:translate(calc(var(--x) / 2),-.75em)}100%{transform:none}}
+@keyframes swB{0%{transform:translateX(var(--x))}50%{transform:translate(calc(var(--x) / 2),.75em)}100%{transform:none}}
+.ln.still .sA,.ln.still .sB{color:inherit}
 .dvrow .frac-line{transform:scaleX(0);animation:grow .45s ease forwards;animation-delay:calc(var(--d,0s) + .5s)}
 .dvrow .tw{display:inline-block;opacity:0;animation:drop .6s cubic-bezier(.3,1.5,.5,1) forwards;animation-delay:calc(var(--d,0s) + 1s)}
 @keyframes grow{to{transform:scaleX(1)}}
 @keyframes drop{from{opacity:0;transform:translateY(-1.3em)}to{opacity:1;transform:none}}
+.ln.still .frac-line{transform:none}
+.ln.still .tw{opacity:1}
+@media (prefers-reduced-motion: reduce){.sA,.sB,.dvrow .tw,.dvrow .frac-line{animation:none;opacity:1;transform:none}}
+.morph{display:inline-grid}
+.morph>span{grid-area:1/1}
+.mA{animation:mout .4s ease forwards;animation-delay:2.5s}
+.mB{opacity:0;animation:fin .4s ease forwards;animation-delay:2.6s}
+@keyframes mout{to{opacity:0}}
+.sq{display:inline-block;color:var(--c1);animation:sqgo 1.3s ease forwards;animation-delay:1.1s}
+@keyframes sqgo{0%{transform:none;opacity:1}25%{transform:translateY(-.25em) scale(1.4);opacity:1}100%{transform:translate(2.2em,-.1em) scale(1.4);opacity:0}}
+
+.pmS{display:inline-block;color:var(--c1);opacity:0;animation:pop .5s cubic-bezier(.3,1.6,.5,1) forwards;animation-delay:2.9s}
+.rad svg{fill:var(--c1);opacity:0;animation:fin .5s ease forwards;animation-delay:3.3s}
+.rad .sqrt>.root{color:var(--c1)}
+@media (prefers-reduced-motion: reduce){.sq{animation:none}.mA{animation:none;opacity:0}.mB{animation:none;opacity:1}.pmS,.rad svg{animation:none;opacity:1}}
 .ln svg line{stroke:var(--c1);stroke-dasharray:1;stroke-dashoffset:1;animation:draw .6s ease forwards;animation-delay:calc(var(--d,0s) + .7s)}
 @keyframes draw{to{stroke-dashoffset:0}}
 @keyframes fin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 @keyframes pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
-.fly{position:fixed;z-index:50;font-size:21px;font-weight:700;padding:0 6px;border-radius:6px;pointer-events:none;transform:translate(-50%,-50%);color:var(--c1);background:var(--c1bg);border:1.5px solid var(--c1);box-shadow:0 3px 10px rgba(0,0,0,.18)}
+.fly{position:fixed;z-index:50;font-size:22px;font-weight:700;padding:0 6px;border-radius:6px;pointer-events:none;transform:translate(-50%,-50%);color:var(--c1);background:var(--c1bg);border:1.5px solid var(--c1);box-shadow:0 3px 10px rgba(0,0,0,.18)}
+.fly .katex{font-size:1em}
+/* グラフ */
+svg text{font-size:11px}
+.gdraw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1s ease forwards}
 .controls{flex:none;display:flex;gap:6px;align-items:center}
 .controls button{font:inherit;font-weight:700;font-size:14px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:8px;padding:8px 6px;cursor:pointer;flex:1 1 0;min-width:0;white-space:nowrap}
 .controls button.primary{background:var(--ink);color:var(--paper);flex:1.4 1 0}
+.controls button.new{border-color:var(--c2);color:var(--c2);flex:1.2 1 0;font-size:13px}
 .controls button:disabled{opacity:.35;cursor:default}
 button:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
-@media (min-width:700px){
-  .app{max-width:1280px;gap:10px;padding-block:14px 12px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
-  .qno{font-size:15px}.prob{font-size:17px}.parts button{font-size:16px;padding:4px 18px}
-  .calc{padding:12px 18px;gap:8px}.cap{font-size:18px}.badge{font-size:14px}
-  .proof{font-size:22px}.bk.long .fv{font-size:18px}.ln{font-size:30px}.fly{font-size:28px}
-  .controls button{font-size:18px;padding:12px 8px}
-}
-@media (min-width:760px) and (orientation:landscape){
+@media (min-width:760px){
   main{flex-direction:row;align-items:stretch}
-  .calc{flex:1.25;overflow:auto}
-  .graph{flex:1}
-  .proof{font-size:22px}.bk.long .fv{font-size:18px}.cap{font-size:17px}.ln{font-size:28px}
+  .calc{flex:1.3}
+  .graph{flex:1;height:auto;max-height:440px}
+  .ln{font-size:28px}
 }
-@media (min-width:760px) and (orientation:landscape) and (max-height:620px){.proof{font-size:16.5px;line-height:1.6}.bk.long .fv{font-size:13.5px}.prob{font-size:14px}.cap{font-size:14.5px}.controls button{font-size:15px;padding:8px}}
-@media (max-width:380px){.proof{font-size:14.5px}.bk.long .fv{font-size:12.5px}.ln{font-size:20px}.controls button{font-size:13px;padding:7px 3px}}
-@media (max-height:640px) and (max-width:760px){.proof{line-height:1.62}.prob{font-size:12.5px}.cap{font-size:13px}}
-@media (prefers-reduced-motion: reduce){.ln,.pop,.bk .fv.pop,.qt{animation:none;opacity:1}.ln svg line{animation:none;stroke-dashoffset:0}.bk.on{animation:none}}
-</style>
+@media (max-width:380px){.ln{font-size:22px}.controls button{font-size:13px;padding:7px 3px}}
+@media (max-height:640px) and (max-width:760px){.graph{height:clamp(96px,18vh,150px)}.ln{font-size:22px}}
+@media (prefers-reduced-motion: reduce){.ln,.slot.pop,.res.pop{animation:none;opacity:1}.ln svg line,.gdraw{animation:none;stroke-dashoffset:0}}
+</style></head><body>
 <style>
-.ln.xs{font-size:16px}
-.ln .k1,.ln .k2,.ln .k4{font-weight:inherit}
-.k4{color:var(--c4);font-weight:700}
-.ln.ok{color:var(--c2)}
-@media (min-width:700px){.ln.xs{font-size:22px}.ln.sm{font-size:24px}}
+.ln .jp{font-family:var(--f-body);font-size:.85em;font-weight:700}
+.ln.ans .jp{border:2.5px solid var(--c1);border-radius:8px;padding:0 10px;color:var(--c1)}
+.kind{display:grid;grid-template-columns:auto 1fr;gap:0 8px;font-size:13px;line-height:1.5;color:var(--muted);margin-top:2px}
+.kind b{color:var(--ink)}
+.kind .on b,.kind .on{color:var(--c1)}
+.graph{height:clamp(150px,34vh,280px)}
 </style>
-<style>.res{font-weight:400}</style>
-<style>.ln.xxs{font-size:14px}@media (min-width:700px){.ln.xxs{font-size:20px}}</style>
-<style>
-.hl{background-image:linear-gradient(transparent 62%,color-mix(in srgb,var(--c4) 45%,transparent) 62%);background-repeat:no-repeat;background-size:0 100%;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.hl.on{background-size:100% 100%;transition:background-size .9s ease .2s;font-weight:700}
-@media (prefers-reduced-motion: reduce){.hl.on{transition:none}}
-</style>
-<style>.cap .katex,.prob .katex{white-space:nowrap}.cap .katex .base,.prob .katex .base{white-space:nowrap}</style>
-<style>
-#rows{position:relative}
-.arcs{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-.arcs path{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .8s ease forwards;animation-delay:var(--ad,0s)}
-.ln.arcrow{margin-bottom:30px}
-.ln.still .k1{color:var(--c1)}.ln.still .k3{color:var(--c3)}
-@media (prefers-reduced-motion: reduce){.arcs path{animation:none;stroke-dashoffset:0}}
-</style>
-<style>.ln .k3{font-weight:inherit}.slot3{display:inline-block;color:var(--c3);background:var(--c3bg);border-radius:5px;padding:0 3px}</style>
-
-<style>.wait[data-gh]{position:relative}.wait[data-gh]::after{content:attr(data-gh);visibility:visible;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:KaTeX_Math;font-style:italic;font-weight:400;color:var(--muted);opacity:.55;border:1.5px dashed var(--muted);border-radius:6px;padding:0 .25em;line-height:1.15;white-space:nowrap}</style>
-<style>.ln:not(.still):has(svg line) .msupsub{opacity:0;animation:fin .4s ease forwards;animation-delay:calc(var(--d,0s) + 1.4s)}@media (prefers-reduced-motion: reduce){.ln .msupsub{animation:none!important;opacity:1!important}}</style>
-<style>.cap .ans{display:block;color:#e03131;font-weight:700;font-size:1.12em}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cap .ans{color:#ff6b6b}}:root[data-theme="dark"] .cap .ans{color:#ff6b6b}</style>
-
-<style>.cap>span:has(.mfrac),.qt:has(.mfrac),.cap .ans:has(.mfrac),.prob:has(.mfrac),.q:has(.mfrac){line-height:2.75}.cap .ans:has(.mfrac){margin-bottom:2px}</style>
-</head><body>
-<div class="app" id="app">
-  <header class="card"><div class="top"><span class="qno">比例</span><div class="parts" role="group" aria-label="小問をえらぶ"><button type="button" data-p="1">(1)</button><button type="button" data-p="2">(2)</button><button type="button" data-p="3">(3)</button></div></div><div class="prob" id="prob"></div></header>
+<div class="app">
+  <header class="card">
+    <div class="top">
+      <span class="qno">2つの内角から三角形の種類</span>
+      <div class="parts" role="group" aria-label="小問をえらぶ">
+        <button type="button" data-p="1">(1)</button><button type="button" data-p="2">(2)</button><button type="button" data-p="3">(3)</button>
+      </div>
+    </div>
+    <div class="prob">2つの内角が次の大きさである三角形は、鋭角三角形、直角三角形、鈍角三角形のどれか。</div>
+    <div class="sub" id="sub"></div>
+  </header>
   <main>
-    <div class="card calc" aria-live="polite"><div class="cap" id="cap"></div><div class="proof" id="proof"></div><div class="rows" id="rows"></div></div>
-    <div class="card graph"><svg id="fig" viewBox="0 0 360 200" preserveAspectRatio="xMidYMid meet" role="img" aria-label="紙の束の枚数と厚さの図"></svg></div>
+    <div class="card calc" aria-live="polite">
+      <div class="cap" id="cap"></div>
+      <div class="rows" id="rows"></div>
+    </div>
+    <div class="card graph"><svg id="fig" viewBox="0 0 320 200" role="img" aria-label="三角形の図"></svg></div>
   </main>
   <div class="controls">
     <button id="reset" type="button">最初</button>
@@ -147,188 +149,120 @@ button:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
     <button id="next" type="button" class="primary">次へ</button>
   </div>
 </div>
+
 <script>
 (function(){
 const R=String.raw;
 const M=tex=>katex.renderToString(String(tex),{strict:false,throwOnError:false,output:'html',trust:true});
 const $=id=>document.getElementById(id);
-const E=(t,a,b)=>{const u=Math.min(1,Math.max(0,(t-a)/(b-a)));return u*u*(3-2*u);};
-const f=v=>v.toFixed(1);
-const C={1:'var(--c1)',2:'var(--c2)',3:'var(--c3)',4:'var(--c4)',k:'var(--ink)',mu:'var(--muted)',p:'var(--paper)'};
-const col=c=>C[c]||c;
-const SIM=R`\backsim`;
-function seg(p,q,o){o=o||{};if((o.op==null?1:o.op)<=0)return '';
-  return `<line x1="${f(p.x)}" y1="${f(p.y)}" x2="${f(q.x)}" y2="${f(q.y)}" stroke="${col(o.c||'k')}" stroke-width="${o.w||2}"${o.dash?' stroke-dasharray="5 4"':''} stroke-linecap="round" opacity="${o.op==null?1:o.op}"/>`;}
-function poly(P,o){o=o||{};const op=o.op==null?1:o.op;if(op<=0)return '';
-  return `<polygon points="${P.map(z=>f(z.x)+','+f(z.y)).join(' ')}" fill="${col(o.fill||o.c||'k')}" fill-opacity="${(o.fo==null?.15:o.fo)*op}" stroke="${col(o.c||'k')}" stroke-opacity="${op}" stroke-width="${o.w||2}"${o.dash?' stroke-dasharray="6 4"':''} stroke-linejoin="round"/>`;}
-function txt(x,y,s,o){o=o||{};const op=o.op==null?1:o.op;
-  return `<text${o.id?` id="${o.id}"`:''} x="${f(x)}" y="${f(y)}" text-anchor="middle" dominant-baseline="central" style="font-size:${o.size||15}px" font-weight="700" fill="${col(o.c||'k')}" opacity="${op}" stroke="var(--paper)" stroke-width="4" paint-order="stroke">${s}</text>`;}
-const ang=(p,q)=>Math.atan2(q.y-p.y,q.x-p.x);
-function sector(V,A,B,r,c,op){let a1=ang(V,A),a2=ang(V,B),d=a2-a1;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
-  const p={x:V.x+r*Math.cos(a1),y:V.y+r*Math.sin(a1)},q={x:V.x+r*Math.cos(a1+d),y:V.y+r*Math.sin(a1+d)};
-  return `<path d="M${f(V.x)} ${f(V.y)}L${f(p.x)} ${f(p.y)}A${r} ${r} 0 0 ${d>0?1:0} ${f(q.x)} ${f(q.y)}Z" fill="${col(c)}" fill-opacity="${.38*(op==null?1:op)}" stroke="${col(c)}" stroke-opacity="${op==null?1:op}" stroke-width="1.5"/>`;}
-function rmark(V,A,B,s,c,op){const a=ang(V,A),b=ang(V,B),u={x:Math.cos(a)*s,y:Math.sin(a)*s},v={x:Math.cos(b)*s,y:Math.sin(b)*s};
-  return `<path d="M${f(V.x+u.x)} ${f(V.y+u.y)}L${f(V.x+u.x+v.x)} ${f(V.y+u.y+v.y)}L${f(V.x+v.x)} ${f(V.y+v.y)}" fill="${c&&c!=='k'?col(c):'none'}" fill-opacity=".3" stroke="${col(c||'k')}" stroke-width="1.6" opacity="${op==null?1:op}"/>`;}
-const lerp=(a,b,u)=>({x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u});
-const unit=v=>{const L=Math.hypot(v.x,v.y);return {x:v.x/L,y:v.y/L};};
-function flipPt(X,O,l,u){const v={x:X.x-O.x,y:X.y-O.y},a=v.x*l.x+v.y*l.y,p={x:v.x-a*l.x,y:v.y-a*l.y},c=Math.cos(Math.PI*u);
-  return {x:O.x+a*l.x+p.x*c,y:O.y+a*l.y+p.y*c};}
-const scalePt=(X,O,k)=>({x:O.x+(X.x-O.x)*k,y:O.y+(X.y-O.y)*k});
-/* ---- 共通 ---- */
-// 図の中の式は KaTeX の字体で（数字・記号は KaTeX_Main、x は KaTeX_Math の斜体）
-const XM=s=>String(s).replace(/[0-9xya+\-−＋()（）÷.: =]+/g,m=>{if(!/[0-9xya]/.test(m))return m;
-  return '<tspan font-family="KaTeX_Main" font-weight="400" font-size="1.22em">'+m.replace(/＋/g,'+').replace(/[-−]/g,'−').replace(/[xya]/g,v=>'<tspan font-family="KaTeX_Math" font-style="italic">'+v+'</tspan>')+'</tspan>';});
-const X='x';
-const L=(t,o)=>Object.assign({t},o||{}),Q=(r,q)=>Object.assign({},r,{q}),st=r=>Object.assign({},r,{still:1,d:null}),dl=(r,d)=>Object.assign({},r,{d});
-// gh: 数が入る前に「はこ」に薄く出す文字（x や y）。代入すると消える
-const SL=(src,tex,tx,gh)=>R`\htmlData{src=${src},txt=${tx||tex}${gh?`,gh=${gh}`:''}}{\htmlClass{slot}{${tex}}}`;
-const ID=(id,tex)=>R`\htmlId{${id}}{${tex}}`;
-const RS=t=>R`\htmlClass{res}{${t}}`,TW=t=>R`\htmlClass{tw}{${t}}`,T=s=>R`\text{${s}}`;
-const H3=t=>R`\htmlClass{k3}{${t}}`,H1=t=>R`\htmlClass{k1}{${t}}`,H2=t=>R`\htmlClass{k2}{${t}}`,H4=t=>R`\htmlClass{k4}{${t}}`;
-const k1=s=>`<span class="k1">${s}</span>`,k2=s=>`<span class="k2">${s}</span>`,k4=s=>`<span class="k4">${s}</span>`;
-const sm={cls:'sm'},xs={cls:'xs'},dv={cls:'dvrow'};
-const PROOFS={};
-function rect(x,y,w,h,o){o=o||{};const op=o.op==null?1:o.op;if(op<=0||w<=0)return '';
-  return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${o.rx==null?3:o.rx}" fill="${col(o.fill||o.c||'k')}" fill-opacity="${(o.fo==null?.2:o.fo)*op}" stroke="${col(o.c||'k')}" stroke-opacity="${op}" stroke-width="${o.w==null?1.6:o.w}"${o.dash?' stroke-dasharray="5 4"':''}/>`;}
-// 角かっこ（d=1 下向き、-1 上向き）
-function brk(x1,x2,y,d,c,op){if(op!=null&&op<=0)return '';const k=7*d;
-  return `<path d="M${f(x1)} ${f(y)}L${f(x1)} ${f(y+k)}L${f(x2)} ${f(y+k)}L${f(x2)} ${f(y)}" fill="none" stroke="${col(c||'mu')}" stroke-width="1.6" opacity="${op==null?1:op}"/>`;}
-// 問題文の一文に線を引く: HL('a','文') → ステップに hl:['a']
-const HL=(k,t)=>`<span class="hl" data-k="${k}">${t}</span>`;
-// iPhone(Safari) で tspan の字体を変えても高さがずれないよう、dominant-baseline を使わず dy で中央にそろえる
-function txt(x,y,s,o){o=o||{};const op=o.op==null?1:o.op;
-  return `<text${o.id?` id="${o.id}"`:''} x="${f(x)}" y="${f(y)}" dy="0.36em" text-anchor="middle" style="font-size:${o.size||15}px" font-weight="700" fill="${col(o.c||'k')}" opacity="${op}" stroke="var(--paper)" stroke-width="4" paint-order="stroke">${s}</text>`;}
-/* ---- 図 ---- */
-function draw(s,g,t){
-  let h='';const fi=g.st?1:E(t,.3,1);
-  const H=g.H||60,y0=150-H,x0=110,W=150,op=g.gr?fi:1;
-  h+=`<rect x="${x0}" y="${f(y0)}" width="${W}" height="${f(H)}" fill="#f4efe2" stroke="var(--ink)" stroke-width="1.6" opacity="${op}"/>`;
-  for(let k=1;k<Math.min(14,H/4);k++)h+=seg({x:x0,y:y0+k*H/Math.min(14,H/4)},{x:x0+W,y:y0+k*H/Math.min(14,H/4)},{c:'mu',w:.6,op});
-  h+=seg({x:x0-14,y:y0},{x:x0-14,y:150},{c:1,w:1.6,op})+txt(x0-46,y0+H/2,g.n||(XM('x')+' 枚'),{size:16,c:1,op});
-  h+=seg({x:x0+W+12,y:y0},{x:x0+W+12,y:150},{c:3,w:1.6,op})+seg({x:x0+W+6,y:y0},{x:x0+W+18,y:y0},{c:3,w:1.6,op})+seg({x:x0+W+6,y:150},{x:x0+W+18,y:150},{c:3,w:1.6,op});
-  if(g.pk)h+=rect(x0+W+24,y0+H/2-15,70,30,{c:'#e0488b',fo:0,w:2.4,rx:8});
-  h+=txt(x0+W+58,y0+H/2,g.m||(XM('y')+' mm'),{size:16,c:3,op,id:g.mid});
-  if(g.eq)h+=txt(180,184,XM(g.eq),{size:20,c:2,op:g.eq2?fi:1});
-  return h;
+const dg=v=>`${v}^\\circ`;
+const RS=v=>R`\htmlClass{res}{${v}}`;
+const PW=v=>R`\htmlClass{pw}{${v}}`;
+
+const PROB={1:[58,32],2:[44,47],3:[15,53]};
+const KIND={ac:'鋭角三角形',rt:'直角三角形',ob:'鈍角三角形'};
+const kindOf=c=>c<90?'ac':c===90?'rt':'ob';
+const KINDBOX=on=>`<div class="kind">`+[['ac','3つとも 90° より小さい'],['rt','1つの角が 90°'],['ob','1つの角が 90° より大きい']]
+  .map(([k,t])=>`<span class="${on===k?'on':''}"><b>${KIND[k]}</b></span><span class="${on===k?'on':''}">${t}</span>`).join('')+`</div>`;
+
+function build(){
+  const S=[];
+  const r=(t,d,note,cls)=>({t,d,note,cls});
+  const Q=(q,cap)=>({q,cap});
+  [1,2,3].forEach(p=>{
+    const [a,b]=PROB[p], s=a+b, c=180-s, k=kindOf(c);
+    S.push({p,badge:'問題',cap:`2つの角が ${M(dg(a))} と ${M(dg(b))}。残りの角はまだわかりません。`,rows:[],g:{c:null},dur:4000});
+    S.push({p,badge:'残りの角',bc:'b3',cap:`三角形の内角の和は ${M(dg(180))}。180° から2つの角をひきます。`,
+      rows:[r(`180^\\circ-(${dg(a)}+${dg(b)})`,.3),
+        Q(`${M(`${dg(a)}+${dg(b)}`)} はいくつ？`),r(`=180^\\circ-${PW(dg(s))}`,.3),
+        Q(`${M(`180^\\circ-${dg(s)}`)} はいくつ？`),r(`=${RS(dg(c))}`,.3)],
+      g:{c:'?'},gLast:{c,hl:1}});
+    const big=Math.max(a,b,c);
+    const why=k==='rt'?`${M(dg(90))} の角が1つあります。`:k==='ob'?`${M(dg(c))} は ${M(dg(90))} より大きい角です。`:`3つとも ${M(dg(90))} より小さい角です。`;
+    S.push({p,badge:'種類は？',bc:'b2',cap:`3つの角がそろいました。いちばん大きい角 ${M(dg(big))} に注目します。`,
+      rows:[{h:`${M(`${dg(a)},\\ ${dg(b)},\\ ${RS(dg(c))}`)}`,d:.3},
+        Q('どの三角形かな？',`${why}${KINDBOX(k)}`),
+        {h:`<span class="jp">${KIND[k]}</span>`,d:.3,cls:'ans'}],
+      g:{c,hl:1},gLast:{c,hl:1,mark:1}});
+  });
+  return expand(S);
 }
-/* ---- 問題 ---- */
-const P0=`${HL('a',`<span id="n100">100</span>枚の紙の厚さを測ると<span id="t8">8</span> mm`)}であった。この紙 $x$ 枚の厚さを $y$ mm として、次の問いに答えなさい。ただし、紙1枚あたりの厚さは一定であり、$y$ は $x$ に比例するものとする。`;
-const PROBS={1:P0+'<b>(1) $y$ を $x$ の式で表せ。</b>',2:P0+'<b>(2) (1)の式の比例定数はどんな数量を表しているか答えよ。</b>',
-  3:P0+`<b>(3) 紙の束があり、${HL('u','その厚さが<span id="t6">6</span> cm')}であった。このとき、紙の枚数を求めよ。</b>`};
-const yax=L(R`y=ax`),A8={n:XM('100')+' 枚',m:XM('8')+' mm'},Y=L(R`y=0.08x`);
-const STEPS=[
-  // (1)
-  {p:1,badge:'問題',cap:'比例なので $y=ax$ とおいて、$a$ を求めます。',g:{st:1}},
-  {hl:['a'],p:1,q:'$y=ax$ の $x$ と $y$ に何が入る？',rows:[dl(yax,.2)],g:A8},
-  {hl:['a'],p:1,badge:'代入',bc:'b2',cap:'100枚で8 mm なので、$x$ に $100$、$y$ に $8$ を入れます。',rows:[st(yax),dl(L(R`${SL('t8','8',null,'y')}=a\times${SL('n100','100',null,'x')}`),.1)],g:Object.assign({st:1},A8),dur:6000},
-  {p:1,q:'$a$ を求めるには？',rows:[st(L(R`8=a\times100`))],g:Object.assign({st:1},A8)},
-  {p:1,badge:'両辺を100でわる',bc:'b2',cap:'$a\\times100$ は $100a$。両辺を $100$ でわります。',rows:[st(L(R`8=a\times100`)),Q(dl(L(R`8=100a`),.2),'$a\\times100$ を書きかえると？'),Q(dl(L(R`\dfrac{8}{${TW(100)}}=\dfrac{100a}{${TW(100)}}`,dv),.2),'両辺を100でわると？'),Q(dl(L(R`\dfrac{8}{100}=a`,dv),.2),'約分すると？'),Q(dl(L(R`a=${RS('0.08')}`),.2),'$\\dfrac{8}{100}$ を小数にして、$a=$ の形にすると？')],g:Object.assign({st:1},A8),dur:7500},
-  {p:1,q:'$y=ax$ の $a$ に $0.08$ を入れると？',rows:[st(L(R`a=0.08`))],g:Object.assign({st:1},A8)},
-  {p:1,badge:'答え',bc:'b1',cap:'$y=0.08x$ です。',rows:[st(L(R`a=0.08`)),dl(L(RS(R`y=0.08x`)),.2)],g:Object.assign({eq:'y = 0.08x',eq2:1},A8)},
-  // (2)
-  {p:2,badge:'問題',cap:'(1)の式 $y=0.08x$ の比例定数 $0.08$ が何を表すか考えます。',g:{st:1,eq:'y = 0.08x'}},
-  {p:2,q:'紙が1枚のとき、$x=1$。$y$ は？',rows:[st(Y)],g:{st:1,H:6,n:XM('1')+' 枚',m:'？'}},
-  {p:2,badge:'x=1',bc:'b2',cap:'$x$ に $1$ を入れます。',rows:[st(Y),dl(L(R`y=0.08\times1`),.2),Q(dl(L(R`=${RS('0.08')}`),.2),'計算すると？')],g:{st:1,H:6,n:XM('1')+' 枚',m:'？'}},
-  {p:2,q:'$0.08$ mm は何の厚さ？',rows:[st(L(R`y=0.08\times1=0.08`))],g:{st:1,H:6,n:XM('1')+' 枚',m:XM('0.08')+' mm'}},
-  {p:2,badge:'答え',bc:'b1',cap:'比例定数 $0.08$ は、<b>紙1枚の厚さ（mm）</b>を表しています。',rows:[st(L(R`y=0.08\times1=0.08`))],g:{H:6,n:XM('1')+' 枚',m:XM('0.08')+' mm',gr:1}},
-  // (3)
-  {p:3,badge:'問題',cap:'(1)の式 $y=0.08x$ を使って、紙の枚数を求めます。',g:{st:1,H:90,n:'？ 枚',m:XM('6')+' cm'}},
-  {hl:['u'],p:3,q:'$y$ の単位は mm。6 cm のままでいい？',rows:[st(Y)],g:{st:1,H:90,n:'？ 枚',m:XM('6')+' cm',pk:1}},
-  {hl:['u'],p:3,badge:'単位をそろえる',bc:'b2',cap:'$y$ は mm なので、6 cm を mm に直します。1 cm＝10 mm です。',rows:[st(Y),dl(L(R`6\times10`),.2),Q(dl(L(R`=${RS(60)}`),.2),'計算すると？')],g:{st:1,H:90,n:'？ 枚',m:XM('6')+' cm',pk:1}},
-  {hl:['u'],p:3,badge:'60 mm',bc:'b2',cap:'厚さは 60 mm です。',rows:[st(Y),st(L(R`6\times10=60`))],g:{st:1,H:90,n:'？ 枚',m:XM('60')+' mm',pk:1,mid:'t60'}},
-  {p:3,q:'$y=0.08x$ の $y$ に何が入る？',rows:[st(Y)],g:{st:1,H:90,n:'？ 枚',m:XM('60')+' mm',mid:'t60'}},
-  {p:3,badge:'代入',bc:'b2',cap:'$y$ に $60$ を入れます。',rows:[st(Y),dl(L(R`${SL('t60','60',null,'y')}=0.08x`),.1)],g:{st:1,H:90,n:'？ 枚',m:XM('60')+' mm',mid:'t60'},dur:5000},
-  {p:3,q:'$x$ を求めるには？',rows:[st(L(R`60=0.08x`))],g:{st:1,H:90,n:'？ 枚',m:XM('60')+' mm'}},
-  {p:3,badge:'両辺を0.08でわる',bc:'b2',cap:'両辺を $0.08$ でわります。',rows:[st(L(R`60=0.08x`)),Q(dl(L(R`\dfrac{60}{${TW('0.08')}}=\dfrac{0.08x}{${TW('0.08')}}`,dv),.2),'両辺を0.08でわると？'),Q(dl(L(R`60\div0.08=x`),.2),'右辺を約分すると？'),Q(dl(L(R`6000\div8=x`),.2),'わる数を整数にするには？（両方を100倍）'),Q(dl(L(R`750=x`),.2),'計算すると？'),Q(dl(L(R`x=${RS(750)}`),.2),'左右を入れかえると？')],g:{st:1,H:90,n:'？ 枚',m:XM('60')+' mm'},dur:8000},
-  {p:3,pre:'確かめると？',badge:'答え',bc:'b1',cap:'750枚です。確かめると $0.08\\times750=60$ で合っています。',rows:[dl(L(R`0.08\times750=60`),.3)],g:{H:90,n:XM('750')+' 枚',m:XM('60')+' mm',gr:1}}
-];
+function expand(S){
+  const out=[];
+  S.forEach(s=>{
+    const segs=[[]],qs=[];
+    s.rows.forEach(x=>{if(x.q!=null){qs.push(x);segs.push([]);}else segs[segs.length-1].push(x);});
+    if(!qs.length){out.push(s);return;}
+    let prev=[],cap=s.cap;
+    segs.forEach((seg,i)=>{
+      const rows=[...prev.map(x=>Object.assign({},x,{d:null,still:1})),...seg];
+      const maxd=Math.max(0,...seg.filter(x=>x.d!=null).map(x=>x.d+(x.dEnd||0)));
+      if(i>0&&qs[i-1].cap)cap=qs[i-1].cap;
+      const q=i<qs.length?qs[i].q:null, last=i===segs.length-1;
+      out.push(Object.assign({},s,{cap,rows,q,qd:maxd+1,g:last&&s.gLast?s.gLast:s.g,dur:(maxd+(q?3.4:3))*1000}));
+      prev=prev.concat(seg);
+    });
+  });
+  return out;
+}
+
+/* ---- 図：底辺の両はしに2つの角、上の頂点に残りの角 ---- */
+const svg=$('fig'), W=320, H=200, D=Math.PI/180, f=v=>v.toFixed(1);
+function tri(a,b){ // 底辺 (0,0)-(1,0)、上向き
+  const ta=Math.tan(a*D), tb=Math.tan(b*D), x=tb/(ta+tb), y=x*ta;
+  return [{x:0,y:0},{x:1,y:0},{x,y}];
+}
+function sector(P,a1,a2,r){const d=((a2-a1)%360+540)%360-180,p={x:Math.cos(a1*D),y:Math.sin(a1*D)},q={x:Math.cos(a2*D),y:Math.sin(a2*D)};
+  return [`M${f(P.x)} ${f(P.y)}L${f(P.x+r*p.x)} ${f(P.y+r*p.y)}A${r} ${r} 0 0 ${d>0?1:0} ${f(P.x+r*q.x)} ${f(P.y+r*q.y)}Z`,(a1+d/2)*D];}
+function T_(x,y,s,o){o=o||{};return `<text x="${f(x)}" y="${f(y)}" text-anchor="${o.an||'middle'}" style="font-size:${o.size||15}px" font-weight="700" fill="${o.c||'var(--ink)'}" stroke="var(--paper)" stroke-width="3" paint-order="stroke">${s}</text>`;}
+function graph(p,g){
+  const [a,b]=PROB[p], pts=tri(a,b);
+  const xs=pts.map(q=>q.x), ys=pts.map(q=>q.y);
+  const minx=Math.min(...xs),maxx=Math.max(...xs),maxy=Math.max(...ys);
+  const sc=Math.min((W-40)/(maxx-minx),(H-34)/maxy);
+  const ox=(W-(maxx-minx)*sc)/2-minx*sc, oy=H-16;
+  const P=pts.map(q=>({x:ox+q.x*sc,y:oy-q.y*sc}));
+  const ang=(u,v)=>Math.atan2(v.y-u.y,v.x-u.x)/D;
+  let h='';
+  const arc=(V,U1,U2,col,lab,r,fill)=>{const [d,mid]=sector(V,ang(V,U1),ang(V,U2),r);
+    h+=`<path d="${d}" fill="${col}" fill-opacity="${fill}" stroke="${col}" stroke-width="2"/>`;
+    const rr=lab.startsWith('1')&&parseInt(lab)<20?66:parseInt(lab)<40?54:42;h+=T_(V.x+rr*Math.cos(mid),V.y+rr*Math.sin(mid)+5,lab,{c:col});};
+  arc(P[0],P[2],P[1],'var(--c2)',`${a}°`,a<25?42:24,.25);
+  arc(P[1],P[0],P[2],'var(--c3)',`${b}°`,24,.25);
+  if(g.c!=null){
+    const col=g.hl?'var(--c1)':'var(--muted)';
+    if(g.mark&&g.c===90){const u=ang(P[2],P[0])*D,v=ang(P[2],P[1])*D,s=13;
+      const A1={x:P[2].x+s*Math.cos(u),y:P[2].y+s*Math.sin(u)},B1={x:P[2].x+s*Math.cos(v),y:P[2].y+s*Math.sin(v)};
+      h+=`<path d="M${f(A1.x)} ${f(A1.y)}L${f(A1.x+B1.x-P[2].x)} ${f(A1.y+B1.y-P[2].y)}L${f(B1.x)} ${f(B1.y)}" fill="none" stroke="var(--c1)" stroke-width="2.4"/>`;}
+    const [sd,mid]=sector(P[2],ang(P[2],P[0]),ang(P[2],P[1]),g.c>100?16:20);
+    h+=`<path d="${sd}" fill="${col}" fill-opacity="${g.mark?.35:.2}" stroke="${col}" stroke-width="${g.mark?2.6:2}"/>`;
+    const rr=g.c>100?-20:40;
+    h+=T_(P[2].x+rr*Math.cos(mid),P[2].y+rr*Math.sin(mid)+5,g.c==='?'?'？':`${g.c}°`,{c:col,size:g.hl?17:15});
+  }
+  h+=`<polygon points="${P.map(q=>f(q.x)+','+f(q.y)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`;
+  svg.innerHTML=h;
+}
+
 /* ---- 表示 ---- */
-// 文の中の分数は上下の行と重ならないよう行間を広げる（style.css の :has(.mfrac)）
-const MT=x=>String(x==null?'':x).replace(/\$([^$]+)\$/g,(m,t)=>M(t));
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-// 空欄は1ステップに1つだけうめる（次の空欄は光らせて待つ）
-// 式や計算結果は1行ずつ、必ず「考えよう」で止めてから出す
-// 問題ステップでは解説を出さない（方針は次へで出す）
-const STEPS0=[];STEPS.forEach(s=>{if(s.badge==='問題'&&s.cap&&!s.keep){STEPS0.push(Object.assign({},s,{cap:'問題を読もう。'}));STEPS0.push(Object.assign({},s,{badge:'考え方',bc:'b3',g:Object.assign({},s.g||{},{st:1})}));}else STEPS0.push(s);});
-const ST2=[];STEPS0.forEach(s=>{
-  const rows=s.rows||[],nw=rows.filter(r=>!r.still);
-  if(s.q||s.badge==='問題'||!nw.length){ST2.push(s);return;}
-  const base=rows.filter(r=>r.still),shown=[];
-  nw.forEach((r,i)=>{
-    const prev=ST2[ST2.length-1];
-    const cur=base.concat(shown.map(x=>Object.assign({},x,{still:1,d:null}))).slice(typeof KEEPALL!=="undefined"?-99:-2);
-    const qt=r.q||(i===0?(s.pre||'どんな式になる？'):'計算すると？');
-    if(!(i===0&&prev&&prev.q&&prev.p===s.p))ST2.push({p:s.p,np:s.np,hl:s.hl,q:qt,rows:cur,g:Object.assign({},s.g,{st:1}),vb:s.vb});
-    ST2.push(Object.assign({},s,{rows:cur.concat([Object.assign({},r,{d:.25})]),dur:Math.max(4000,(s.dur||5500)/nw.length+1800),g:i>0?Object.assign({},s.g,{st:1}):s.g}));
-    shown.push(r);
-  });
-});
-const steps=[];ST2.forEach(s=>{const fl=s.fill||[];if(fl.length<=1){steps.push(s);return;}
-  fl.forEach((id,i)=>steps.push(Object.assign({},s,{fill:[id],glow:fl[i+1]?[fl[i+1]]:[],dur:Math.max(3500,(s.dur||5500)/fl.length+1500),g:Object.assign({},s.g,i>0?{st:1}:{})})));});
-const svg=$('fig');
-let cur=0,timer=null,t0=0,raf=0,flyT=[];
-function blank(id,filled,nf,glow,fd){const B=BLANKS[id],k=nf.indexOf(id),isF=filled[id]||k>=0;
-  const inner=isF?`<span class="fv${k>=0?' pop':''}" style="--fd:${k>=0?fd+k*.45:0}s">${B.v}</span>`:'';
-  return `<span class="bk${glow.includes(id)?' on':''}${B.long?' long':''}" style="--w:${B.w||'2em'}">${inner}</span>`;}
-const VB0=svg.getAttribute('viewBox').split(' ').map(Number);let vbFrom=VB0.slice(),vbNow=VB0.slice();
-function loop(){const s=steps[cur];const tt=reduce?99:(performance.now()-t0)/1000,to=(typeof VBF!=='undefined'?VBF(s):s.vb)||VB0,u=E(tt,0,.8);vbNow=vbFrom.map((v,i)=>v+(to[i]-v)*u);svg.setAttribute('viewBox',vbNow.map(v=>v.toFixed(1)).join(' '));svg.innerHTML=draw(s,s.g||{},reduce?99:(performance.now()-t0)/1000);raf=requestAnimationFrame(loop);}
-function clearFly(){flyT.forEach(clearTimeout);flyT=[];document.querySelectorAll('.fly').forEach(e=>e.remove());}
-function doFly(){
-  let i=0;
-  document.querySelectorAll('#rows .ln:not(.still) [data-src]').forEach(el=>{
-    const ln=el.closest('.ln'),d=parseFloat(getComputedStyle(ln).getPropertyValue('--d'))||0;
-    el.classList.add('wait');
-    if(reduce){el.classList.remove('wait');return;}
-    flyT.push(setTimeout(()=>{
-      const src=document.getElementById(el.dataset.src);if(!src){el.classList.remove('wait');return;}
-      const a=src.getBoundingClientRect(),b=el.getBoundingClientRect(),fl=document.createElement('div');
-      fl.className='fly';fl.innerHTML=M(el.dataset.txt.replace(/−/g,'-'));fl.style.left=(a.x+a.width/2)+'px';fl.style.top=(a.y+a.height/2)+'px';document.body.appendChild(fl);
-      const an=fl.animate([{left:(a.x+a.width/2)+'px',top:(a.y+a.height/2)+'px'},{left:(b.x+b.width/2)+'px',top:(b.y+b.height/2)+'px'}],{duration:850,easing:'ease-in-out',fill:'forwards'});
-      an.onfinish=()=>{fl.remove();el.classList.remove('wait');el.classList.add('pop');};
-    },(d+.6+i*.8)*1000));i++;
-  });
-}
-function drawArcs(s){const box=$('rows');box.querySelectorAll('.arcs').forEach(e=>e.remove());if(!s.arcs||!s.arcs.length)return;
-  const R0=box.getBoundingClientRect();let p='';
-  s.arcs.forEach(([a,b,c,h,dl])=>{const A=document.getElementById(a),B=document.getElementById(b);if(!A||!B)return;
-    const ra=A.getBoundingClientRect(),rb=B.getBoundingClientRect(),x1=ra.left+ra.width/2-R0.left,x2=rb.left+rb.width/2-R0.left,y=Math.max(ra.bottom,rb.bottom)-R0.top+1;
-    p+=`<path d="M${x1.toFixed(1)} ${y.toFixed(1)}C${x1.toFixed(1)} ${(y+h).toFixed(1)} ${x2.toFixed(1)} ${(y+h).toFixed(1)} ${x2.toFixed(1)} ${y.toFixed(1)}" pathLength="1" style="--ad:${dl||0}s;stroke:${col(c)}"/>`;});
-  box.insertAdjacentHTML('beforeend',`<svg class="arcs" width="${R0.width.toFixed(0)}" height="${R0.height.toFixed(0)}" aria-hidden="true">${p}</svg>`);}
-// 答えの文（最初の「。」まで）を赤字で強調し、解説と区別する
-function ANS(c){const i=c.indexOf('。');return i<0?`<span class="ans">${MT(c)}</span>`:`<span class="ans">${MT(c.slice(0,i+1))}</span>${MT(c.slice(i+1))}`;}
+const steps=build();
+let cur=0,timer=null;
+const SUB=p=>`(${p}) ${PROB[p][0]}°、${PROB[p][1]}°`;
 function go(n){
-  clearFly();
   cur=n;const s=steps[n];
-  $('prob').innerHTML=MT(PROBS[s.p]);setTimeout(()=>(s.hl||[]).forEach(k=>$('prob').querySelectorAll('.hl[data-k="'+k+'"]').forEach(e=>e.classList.add('on'))),40);
-  document.querySelectorAll('.parts button').forEach(b=>b.classList.toggle('on',b.dataset.p===String(s.p)));
-  $('cap').innerHTML=s.q?`<span class="badge bq">考えよう</span><span class="qt">${MT(s.q)}</span>`
-    :`<span class="badge ${s.bc||''}">${s.badge}</span><span>${s.badge==='答え'?ANS(s.cap):MT(s.cap)}</span>`;
-  const pf=PROOFS[s.p];
-  vbFrom=vbNow.slice();
-  if(pf&&!s.np){const filled={};for(let i=0;i<n;i++)if(steps[i].p===s.p)(steps[i].fill||[]).forEach(id=>filled[id]=1);
-    const nf=s.fill||[],glow=s.glow||[];
-    $('proof').innerHTML=pf.map(l=>{const w=typeof l==='object';const h=MT(w?l.h:l).replace(/@@(\w+)@@/g,(m,id)=>blank(id,filled,nf,glow,s.fd==null?.3:s.fd));
-      return `<div class="pl${w&&l.wrap?' wrap':''}">${h}</div>`;}).join('');
-    $('proof').style.display='';
-  }else $('proof').style.display='none';
-  const rows=s.rows||[];
-  $('rows').innerHTML=rows.map(l=>`<div class="ln ${l.cls||''}${l.still?' still':''}" style="--d:${l.d==null?0:l.d}s">${l.h||M(l.t)}</div>`).join('');
-  $('rows').style.display=rows.length?'':'none';
-  if(typeof KEEPALL!=='undefined'){const c=$('rows');setTimeout(()=>c.scrollTo({top:c.scrollHeight,behavior:'smooth'}),60);}
-  $('rows').querySelectorAll('svg line').forEach(l=>l.setAttribute('pathLength','1'));
-  drawArcs(s);
-  t0=performance.now();cancelAnimationFrame(raf);loop();
-  doFly();
+  $('sub').textContent=SUB(s.p);
+  document.querySelectorAll('.parts button').forEach(b=>b.classList.toggle('on',+b.dataset.p===s.p));
+  $('cap').innerHTML=`<span class="badge ${s.bc||''}">${s.badge}</span><span>${s.cap}</span>`;
+  $('rows').innerHTML=s.rows.map(l=>`<div class="ln ${l.cls||''}${l.still?' still':''}" style="--d:${l.d==null?0:l.d}s">${l.h||M(l.t)}${l.note?`<span class="note">${l.note}</span>`:''}</div>`).join('')
+    +(s.q?`<div class="ln qn" style="--d:${s.qd}s">${s.q}</div>`:'');
+  graph(s.p,s.g||{});
   $('prev').disabled=n===0;
   $('next').disabled=n===steps.length-1;
 }
-function durOf(s){return s.dur||(s.q?3800:5500);}
 function stopAuto(){if(timer){clearTimeout(timer);timer=null;}$('auto').textContent='自動';}
 function startAuto(){
   if(cur===steps.length-1)go(0);
-if(typeof VBF!=='undefined'){let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{vbFrom=vbNow.slice();t0=performance.now()-5000;},150);});}
   $('auto').textContent='停止';
-  const tick=()=>{timer=setTimeout(()=>{if(cur<steps.length-1)go(cur+1);if(cur===steps.length-1)stopAuto();else tick();},durOf(steps[cur]));};
+  const tick=()=>{timer=setTimeout(()=>{if(cur<steps.length-1)go(cur+1);if(cur===steps.length-1)stopAuto();else tick();},steps[cur].dur||5000);};
   tick();
 }
 $('next').onclick=()=>{stopAuto();if(cur<steps.length-1)go(cur+1);};
@@ -336,13 +270,12 @@ $('prev').onclick=()=>{stopAuto();if(cur>0)go(cur-1);};
 $('reset').onclick=()=>{stopAuto();go(steps.findIndex(t=>t.p===steps[cur].p));};
 $('auto').onclick=()=>{timer?stopAuto():startAuto();};
 document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click();});
-document.querySelectorAll('.parts button').forEach(b=>b.onclick=()=>{stopAuto();go(steps.findIndex(t=>String(t.p)===b.dataset.p));});
-window.__go=go;window.__n=()=>steps.length;
+document.querySelectorAll('.parts button').forEach(b=>b.onclick=()=>{stopAuto();go(steps.findIndex(t=>t.p===+b.dataset.p));});
 go(0);
-if(typeof VBF!=='undefined'){let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{vbFrom=vbNow.slice();t0=performance.now()-5000;},150);});}
-
 })();
 </script>
+</body></html>
+
 <style>/* fixbar */
 .fixbar{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;margin:0!important;z-index:60!important;display:flex!important;flex-wrap:nowrap!important;justify-content:flex-end!important;align-items:stretch!important;gap:8px!important;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))!important;background:var(--fixbar-bg,#fff)!important;border:0!important;border-top:1px solid rgba(128,128,128,.28)!important;border-radius:0!important;box-shadow:none!important;box-sizing:border-box!important;width:auto!important;max-width:none!important;height:auto!important;transform:none!important;zoom:1!important;order:0!important}
 .fixbar>button{flex:1 1 0!important;max-width:150px!important;min-width:0!important;margin:0!important;white-space:nowrap!important}
@@ -361,6 +294,4 @@ function setup(){var nx=document.getElementById('next')||[].find.call(document.q
  upd();addEventListener('resize',upd);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',upd);}catch(e){}
  if(window.ResizeObserver)new ResizeObserver(upd).observe(row);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();})();</script>
-
-</body></html>
 </body></html>
